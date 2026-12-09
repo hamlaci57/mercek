@@ -45,7 +45,7 @@
         {% elif user_name %}<a class="userchip" href="{{ url_for('profil') }}" title="Profil"><span class="av">{{ user_initials }}</span><span class="nm">{{ user_name }}</span></a>{% endif %}
       </div>
     </header>
-    {% if guest and demo %}<div class="guestbar">👀 <b>MERCEK demo sürümü.</b> Fonları inceleyebilir, gündemi okuyabilir ve Mercek AI'ya soru sorabilirsin. Banka yükleme ve değişiklik bu sürümde kapalı. Yatırım tavsiyesi değildir.</div>
+    {% if guest and demo %}<div class="guestbar">👀 <b>MERCEK demo sürümü.</b> Fon arayıp takibe alabilir, 100.000 TL sanal parayla kendi portföyünde deneme yapabilir ve Mercek AI'ya soru sorabilirsin. Senin sanal portföyünü yalnızca sen görürsün. Banka sayfaları kapalı. Yatırım tavsiyesi değildir.</div>
     {% elif guest %}<div class="guestbar">👀 <b>Misafir görünümü.</b> Fonları inceleyebilir, gündemi okuyabilir ve Mercek AI'ya soru sorabilirsin. Banka bilgileri gizli, değişiklik yapılamaz.</div>{% endif %}
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}

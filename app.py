@@ -6,7 +6,7 @@ import io
 import re
 from datetime import datetime
 
-from flask import Flask, Response, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
 
 import db
 import demo_veri
@@ -162,8 +162,22 @@ def haberler_guncelle():
 # ------------------------------------------------------------------ Misafir (paylaşım linki) görünümü
 # paylas.bat ile açılan internet linkinden gelenler "misafir"dir: siteyi gezip Mercek AI'ya soru sorabilir,
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
-GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static"}
-GUEST_POST = {"ai"}
+GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static",
+               "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle"}
+# Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
+GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle"}
+GUEST_MAX_WATCH = 150
+
+
+def owner_id():
+    """Sanal portföy sahibi: site sahibi 'me', her misafir tarayıcısı kendi kimliği (çerez)."""
+    if not is_guest():
+        return "me"
+    import uuid
+    if "vid" not in session:
+        session["vid"] = uuid.uuid4().hex[:16]
+        session.permanent = True
+    return "g:" + session["vid"]
 
 
 def is_guest():
@@ -174,6 +188,15 @@ def is_guest():
         or host not in ("127.0.0.1", "localhost")
 
 
+def _periyodik_guncelle():
+    """Site açıkken en fazla 30 dakikada bir kontrol eder; fiyatlar günde bir, haberler 3 saatte bir yenilenir."""
+    import time
+    if time.time() - _AUTO.get("last", 0) > 1800:
+        _AUTO["started"] = True
+        _AUTO["last"] = time.time()
+        otomatik_guncelle()
+
+
 @app.before_request
 def karsilama():
     """İlk açılışta adını soran karşılama ekranı (şifre yok: yerel, tek kullanıcılı prototip)."""
@@ -182,9 +205,7 @@ def karsilama():
     if is_guest():
         from flask import g
         g.guest = True
-        if not _AUTO["started"]:     # sunucuda / paylaşımda: fiyat, fon listesi ve haberleri arka planda güncelle
-            _AUTO["started"] = True
-            otomatik_guncelle()
+        _periyodik_guncelle()
         ok = request.endpoint in GUEST_PAGES and (request.method == "GET" or request.endpoint in GUEST_POST)
         if not ok:
             flash("Misafir görünümündesin: bu bölüm kapalı ve değişiklik yapılamaz. Siteyi gezebilir, "
@@ -194,9 +215,7 @@ def karsilama():
         return None
     if request.endpoint == "hosgeldin":
         return None
-    if not _AUTO["started"]:                 # site açıldığında bir kez: fiyat + haber güncellemesi
-        _AUTO["started"] = True
-        otomatik_guncelle()
+    _periyodik_guncelle()
     if not db.get_setting("kullanici_adi"):
         return redirect(url_for("hosgeldin"))
     return None
@@ -302,7 +321,7 @@ def fund_card(f):
 # ------------------------------------------------------------------ Ana sayfa
 @app.route("/")
 def anasayfa():
-    state = db.portfolio_state()
+    state = db.portfolio_state(owner_id())
     funds = [fund_card(f) for f in db.q("SELECT * FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, is_demo, "
                                         "color IS NULL, code")]
     news = [dict(r) for r in db.q("SELECT * FROM items WHERE source_type IN ('resmi','haber') "
@@ -424,7 +443,7 @@ def fon(code):
     lp = db.latest_price(code)
     stats = {"d1": db.change_pct(code, 1), "w1": db.change_pct(code, 5), "m1": db.change_pct(code, 21),
              "m3": db.change_pct(code, len(series) - 1) if len(series) > 1 else None}
-    state = db.portfolio_state()
+    state = db.portfolio_state(owner_id())
     holding = next((h for h in state["holdings"] if h["code"] == code), None)
     liquidation = any("tasfiye" in ((it["title"] or "") + " " + (it["content"] or "")).lower() for it in items)
     return render_template("fon.html", f=f, series=series, items=items, lp=lp, stats=stats, liquidation=liquidation,
@@ -445,7 +464,8 @@ def ai():
 
 # ------------------------------------------------------------------ Sanal portföy
 def learning_summary(state):
-    orders = [dict(o) for o in db.q("SELECT * FROM orders WHERE status!='IPTAL'")]
+    orders = [dict(o) for o in db.q("SELECT * FROM orders WHERE status!='IPTAL' AND COALESCE(owner,'me')=?",
+                                    (owner_id(),))]
     if not orders:
         return None
     basis = {"resmi": 0, "haber": 0, "kullanici": 0, "ai": 0, "yok": 0}
@@ -481,9 +501,9 @@ def learning_summary(state):
 
 @app.route("/portfoy")
 def portfoy():
-    state = db.portfolio_state()
+    state = db.portfolio_state(owner_id())
     orders = [dict(o) for o in db.q("SELECT o.*, f.title FROM orders o LEFT JOIN funds f ON f.code=o.fund_code "
-                                    "ORDER BY o.id DESC")]
+                                    "WHERE COALESCE(o.owner,'me')=? ORDER BY o.id DESC", (owner_id(),))]
     funds = [dict(f) for f in db.q("SELECT * FROM funds ORDER BY code")]
     pre = request.args.get("fon", "")
     has_demo = db.q("SELECT 1 FROM funds WHERE is_demo=1 LIMIT 1", one=True) is not None
@@ -503,7 +523,7 @@ def emir():
         flash("Tutar sayı olmalı.", "err")
         return redirect(url_for("portfoy", fon=code))
     f = db.q("SELECT * FROM funds WHERE code=?", (code,), one=True)
-    state = db.portfolio_state()
+    state = db.portfolio_state(owner_id())
     if amount <= 0:
         flash("Tutar sıfırdan büyük olmalı.", "err")
         return redirect(url_for("portfoy", fon=code))
@@ -521,8 +541,11 @@ def emir():
     od = db.today()
     valor = f["buy_valor"] if side == "AL" else f["sell_valor"]
     ed = db.add_business_days(od, valor) if valor else od
-    db.run("INSERT INTO orders(fund_code,side,amount,order_date,exec_date,note,sources) VALUES(?,?,?,?,?,?,?)",
-           (code, side, amount, od.isoformat(), ed.isoformat(), note, sources))
+    if not f:
+        flash("Önce fonu takibe al.", "err")
+        return redirect(url_for("portfoy"))
+    db.run("INSERT INTO orders(fund_code,side,amount,order_date,exec_date,note,sources,owner) VALUES(?,?,?,?,?,?,?,?)",
+           (code, side, amount, od.isoformat(), ed.isoformat(), note, sources, owner_id()))
     db.process_pending_orders()
     flash(f"Sanal {side} emrin alındı. Valör: T+{valor}. Emir, {ed.strftime('%d.%m.%Y')} veya sonrasında "
           "açıklanan ilk fiyattan gerçekleşecek.", "ok")
@@ -531,14 +554,15 @@ def emir():
 
 @app.post("/emir/<int:oid>/iptal")
 def emir_iptal(oid):
-    db.run("UPDATE orders SET status='IPTAL' WHERE id=? AND status='BEKLIYOR'", (oid,))
+    db.run("UPDATE orders SET status='IPTAL' WHERE id=? AND status='BEKLIYOR' AND COALESCE(owner,'me')=?",
+           (oid, owner_id()))
     flash("Bekleyen emir iptal edildi.", "ok")
     return redirect(url_for("portfoy"))
 
 
 @app.post("/portfoy/sifirla")
 def portfoy_sifirla():
-    db.run("DELETE FROM orders")
+    db.run("DELETE FROM orders WHERE COALESCE(owner,'me')=?", (owner_id(),))
     flash("Sanal portföy sıfırlandı. Bakiye yeniden 100.000 TL.", "ok")
     return redirect(url_for("portfoy"))
 
@@ -668,6 +692,15 @@ def ensure_fund(code, title=""):
 def veri_tefas_ekle(code):
     from toplayicilar import tefas
     code = code.upper()
+    if is_guest():
+        if not db.q("SELECT 1 FROM tefas_funds WHERE code=?", (code,), one=True):
+            flash("Bu kod TEFAS listesinde yok.", "err")
+            return redirect(url_for("fonlar"))
+        n_w = db.q("SELECT COUNT(*) c FROM funds WHERE watched=1", one=True)["c"]
+        exists = db.q("SELECT 1 FROM funds WHERE code=?", (code,), one=True)
+        if not exists and n_w >= GUEST_MAX_WATCH:
+            flash("Demo sürümünde takip listesi dolu; mevcut fonlarla deneyebilirsin.", "err")
+            return redirect(url_for("fon", code=code))
     title, cat, bv, sv = ensure_fund(code)
     try:
         n = tefas.collect_prices(code)

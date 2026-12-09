@@ -111,6 +111,9 @@ def init():
         tx_cols = [r[1] for r in con.execute("PRAGMA table_info(bank_tx)")]
         if "bank" not in tx_cols:
             con.execute("ALTER TABLE bank_tx ADD COLUMN bank TEXT")
+        ocols = [r[1] for r in con.execute("PRAGMA table_info(orders)")]
+        if "owner" not in ocols:   # sanal portföy: her ziyaretçinin kendi emirleri ("me" = site sahibi)
+            con.execute("ALTER TABLE orders ADD COLUMN owner TEXT DEFAULT 'me'")
         if "sentiment_manual" not in cols:
             con.execute("ALTER TABLE items ADD COLUMN sentiment_manual INTEGER DEFAULT 0")
         # Gizlilik: eski sürümden kalan kullanıcı adlarını ve tweet linklerini temizle
@@ -245,12 +248,12 @@ def process_pending_orders():
             (p["price"], units, p["date"], o["id"]))
 
 
-def portfolio_state():
+def portfolio_state(owner="me"):
     process_pending_orders()
     cash = START_CASH
     holdings = {}
     reserved_units = {}
-    for o in q("SELECT * FROM orders WHERE status!='IPTAL' ORDER BY id"):
+    for o in q("SELECT * FROM orders WHERE status!='IPTAL' AND COALESCE(owner,'me')=? ORDER BY id", (owner,)):
         code = o["fund_code"]
         h = holdings.setdefault(code, {"units": 0.0, "cost": 0.0})
         if o["side"] == "AL":
@@ -289,7 +292,8 @@ def portfolio_state():
             "pl": value - h["cost"],
             "pl_pct": ((value / h["cost"] - 1) * 100) if h["cost"] else 0,
         })
-    pending_buy = sum(o["amount"] for o in q("SELECT amount FROM orders WHERE status='BEKLIYOR' AND side='AL'"))
+    pending_buy = sum(o["amount"] for o in q("SELECT amount FROM orders WHERE status='BEKLIYOR' AND side='AL' "
+                                             "AND COALESCE(owner,'me')=?", (owner,)))
     total = cash + total_value + pending_buy
     return {
         "cash": cash,
