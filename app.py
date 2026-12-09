@@ -99,6 +99,15 @@ def otomatik_guncelle(force=False):
         _AUTO["running"] = True
         try:
             now = datetime.now()
+            # TEFAS fon listesi (Fonları keşfet araması için): boşsa ya da 7 günden eskiyse yenile
+            try:
+                from toplayicilar import tefas as _tf
+                son_liste = db.get_setting("tefas_list_updated")
+                bos = db.q("SELECT COUNT(*) c FROM tefas_funds", one=True)["c"] == 0
+                if bos or not son_liste or (now - datetime.strptime(son_liste[:10], "%Y-%m-%d")).days >= 7:
+                    db.log("OTOMATİK", f"TEFAS fon listesi: {_tf.refresh_fund_list()} fon")
+            except Exception as e:  # noqa
+                db.log("HATA", f"TEFAS fon listesi alınamadı: {e}")
             if force or db.get_setting("fiyat_otomatik_tarih") != now.strftime("%Y-%m-%d"):
                 from toplayicilar import tefas
                 n = 0
@@ -116,7 +125,11 @@ def otomatik_guncelle(force=False):
             son = db.get_setting("haber_son_guncelleme")
             if force or not son or (now - datetime.strptime(son, "%Y-%m-%d %H:%M")).total_seconds() > 3 * 3600:
                 from toplayicilar import haberler
-                haberler.fetch_all()
+                try:
+                    r = haberler.fetch_all()
+                    db.log("OTOMATİK", f"Haberler güncellendi: {r if not isinstance(r, tuple) else r[:2]}")
+                except Exception as e:  # noqa
+                    db.log("HATA", f"Haberler alınamadı: {e}")
         except Exception as e:  # noqa
             db.log("HATA", f"Otomatik güncelleme: {e}")
         finally:
@@ -169,7 +182,7 @@ def karsilama():
     if is_guest():
         from flask import g
         g.guest = True
-        if DEMO and not _AUTO["started"]:     # sunucuda: fiyat ve haberleri arka planda güncelle
+        if not _AUTO["started"]:     # sunucuda / paylaşımda: fiyat, fon listesi ve haberleri arka planda güncelle
             _AUTO["started"] = True
             otomatik_guncelle()
         ok = request.endpoint in GUEST_PAGES and (request.method == "GET" or request.endpoint in GUEST_POST)

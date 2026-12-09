@@ -15,6 +15,7 @@
       <a class="btn ghost sm" href="?soru=GMA nasıl bir fon">Örnek: fon hakkında bilgi</a>
       <a class="btn ghost sm" href="?soru=tasfiye ne demek">Örnek: tasfiye nedir</a>
       <a class="btn ghost sm" href="?soru=en riskli fon türü nedir">Örnek: en riskli fon türü</a>
+      <a class="btn ghost sm" href="?soru=ters repo nedir">Örnek: ters repo nedir</a>
       <a class="btn ghost sm" href="?soru=fon yatırımına yeni başlıyorum nelere bakmalıyım">Örnek: yeni başlıyorum</a>
     </div>
   </form>
@@ -122,7 +123,7 @@
     </div>
   {% endfor %}
   {% set any_src = res.groups.resmi or res.groups.haber or res.groups.kullanici %}
-  {% if any_src or not res.topics %}
+  {% if any_src or not (res.topics or res.glossary) %}
   <div class="grid g3" style="margin-top:16px">
     {% for st in ['resmi','haber','kullanici'] %}
       <div>

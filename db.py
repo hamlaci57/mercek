@@ -181,6 +181,7 @@ def set_setting(key, value):
 
 
 def log(kind, message):
+    print(f"[MERCEK] {kind}: {message}", flush=True)   # sunucu kayıtlarında (Render Logs) da görünsün
     run("INSERT INTO logs(kind,message) VALUES(?,?)", (kind, message))
 
 

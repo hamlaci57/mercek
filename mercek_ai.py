@@ -9,6 +9,7 @@ kaynak yoksa yanıt yok, tahmin ve al/sat önerisi yok.
 import re
 
 import bilgi
+import sozluk
 import db
 import fon_profili
 
@@ -25,7 +26,7 @@ mıdır midir mudur""".split())
 
 PREDICTION_WORDS = ["düşecek", "yükselecek", "artacak", "çıkacak", "alayım", "satayım", "almalı",
                     "satmalı", "alınır", "satılır", "kazandırır", "kaybettirir", "tahmin", "ne olur",
-                    "batacak", "uçacak", "patlayacak"]
+                    "batacak", "uçacak", "patlayacak", "alsam", "satsam", "yükselir mi", "düşer mi", "alınır mı"]
 
 GLOSSARY = {
     "valör": "Valör, fon alım veya satım emrinin hangi gün fiyatından ve hangi gün gerçekleşeceğini belirleyen süredir. "
@@ -78,12 +79,24 @@ def answer(question, guest=False):
         if term in qn:
             result["glossary"].append({"term": term, "text": expl})
 
-    result["topics"] = bilgi.build(question, include_bank=not guest)
+    tur_kartlari, tur_yerleri = sozluk.fon_turu_kartlari(question)
+    try:
+        genel = bilgi.build(question, include_bank=not guest)
+    except TypeError:          # eski bilgi.py ile de çalışsın
+        genel = bilgi.build(question)
+    result["topics"] = (tur_kartlari + genel)[:3]
     if any(t["id"] == "risk_degeri" for t in result["topics"]):
         result["glossary"] = [g for g in result["glossary"] if g["term"] != "risk değeri"]
-    general_q = bool(result["topics"])
+    have = {g["term"].lower() for g in result["glossary"]}
+    for g in sozluk.terimler(question, tur_yerleri):
+        if g["term"].lower() not in have:
+            result["glossary"].append(g)
+    if tur_kartlari:   # fon türü kartı varsa aynı konudaki kısa terim tekrarını gösterme
+        titles = " ".join(sozluk.norm(t["title"]) for t in tur_kartlari)
+        result["glossary"] = [g for g in result["glossary"] if sozluk.norm(g["term"]) not in titles]
+    general_q = bool(result["topics"] or result["glossary"])
 
-    if any(w in qn for w in PREDICTION_WORDS) and not general_q:
+    if any(w in qn for w in PREDICTION_WORDS) and not result["topics"]:
         result["warnings"].append(
             "MERCEK fiyat tahmini yapmaz ve al/sat önerisi vermez. Aşağıda yalnızca bu iddiayla ilgili "
             "sistemdeki kaynakları, türlerine göre ayrılmış olarak görüyorsun.")
@@ -210,7 +223,8 @@ def answer(question, guest=False):
     elif not scored:
         result["verdict"] = ("Sistemde bu soruyla eşleşen kaynak bulunamadı. MERCEK kaynak olmadan yanıt üretmez. "
                              "Fon kodunu yazmayı ya da farklı kelimelerle sormayı deneyebilirsin. Genel konularda da yardımcı "
-                             "olabilirim: fon türleri ve riskleri, risk değeri, fon nasıl alınır, kâr/zarar hesabı, "
+                             "olabilirim: fon türleri (ör. \"para piyasası fonu nedir\"), yatırım terimleri (ör. \"ters repo nedir\", "
+                             "\"tahvil nedir\", \"politika faizi nedir\"), risk değeri, fon nasıl alınır, kâr/zarar hesabı, "
                              "çeşitlendirme, enflasyon, ücret ve vergi, mevduat ile farkı.")
     elif has_claim and not off_match:
         v = "Bu iddianın resmî kaynaklarda (KAP, fon şirketi) karşılığı bulunamadı."
