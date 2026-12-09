@@ -1,0 +1,11 @@
+{# r = risk_info sonucu, mini = küçük gösterim #}
+{% if r %}
+<div class="riskm {{ 'mini' if mini }}" title="Risk değeri {{ r.level }}/7 · {{ r.label }}{{ ' (tahmini)' if r.source=='tahmini' }}">
+  {% if not mini %}<div class="row" style="margin-bottom:6px"><span><b>Risk değeri {{ r.level }}</b><span class="mini"> / 7 · {{ r.label }}</span></span>
+    <span class="chip {{ 'resmi' if r.source!='tahmini' else 'demo' }}">{{ {'resmi':'İzahnameden','tefas':'TEFAS','tahmini':'Tahmini'}[r.source] }}</span></div>{% endif %}
+  <div class="riskbar">{% for i in range(1, 8) %}<i class="r{{ i }} {{ 'on' if i == r.level }} {{ 'past' if i < r.level }}">{% if not mini %}{{ i }}{% endif %}</i>{% endfor %}</div>
+  {% if not mini %}<div class="row mini" style="margin-top:4px"><span>Düşük risk · daha az dalgalanma</span><span>Yüksek risk · daha çok dalgalanma</span></div>
+    {% if r.source == 'tahmini' %}<p class="mini" style="margin:6px 0 0">Son {{ r.days }} işlem gününün fiyat oynaklığından (yıllık %{{ (r.vol|round(1))|string|replace('.', ',') }}) SPK'nın 1–7 ölçeğine göre tahmin edildi. Resmî değer, 5 yıllık haftalık getirilerle hesaplanır ve fonun izahnamesinde/yatırımcı bilgi formunda yazar.</p>{% endif %}
+  {% else %}<span class="mini">{{ r.level }}/7{{ '*' if r.source=='tahmini' }}</span>{% endif %}
+</div>
+{% else %}{% if not mini %}<p class="mini">Risk değeri için yeterli fiyat verisi yok.</p>{% endif %}{% endif %}

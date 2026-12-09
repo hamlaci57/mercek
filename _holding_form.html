@@ -1,0 +1,24 @@
+{# Bankada hangi bilgiler görünüyorsa o seçilir. v = mevcut değerler (düzenlemede) #}
+<label>Bankanda hangi bilgiler görünüyor?</label>
+<div class="modes">
+  <label><input type="radio" name="mod" value="maliyet_kz" {{ 'checked' if mod=='maliyet_kz' }} onchange="modSec(this.form)">
+    <span><b>Maliyet + kâr/zarar</b><small>Ziraat gibi: adet yazmıyor, adedi site hesaplar</small></span></label>
+  <label><input type="radio" name="mod" value="adet_kz" {{ 'checked' if mod=='adet_kz' }} onchange="modSec(this.form)">
+    <span><b>Adet + kâr/zarar</b><small>VakıfBank gibi adet gösteren bankalar</small></span></label>
+  <label><input type="radio" name="mod" value="adet_maliyet" {{ 'checked' if mod=='adet_maliyet' }} onchange="modSec(this.form)">
+    <span><b>Adet + maliyet</b><small>İlk alış tutarını gösteren bankalar</small></span></label>
+</div>
+<div class="grid g2" style="gap:0 10px">
+  <div class="f-adet"><label>Adet (toplam pay)</label><input name="adet" value="{{ v.adet if v else '' }}" placeholder="ör. 105"></div>
+  <div class="f-maliyet"><label>Maliyet (yatırdığın toplam tutar, TL)</label><input name="maliyet" value="{{ v.maliyet if v else '' }}" placeholder="ör. 2.989,94"></div>
+  <div class="f-kz"><label>Kâr / zarar (TL)</label><input name="kz" value="{{ v.kz if v else '' }}" placeholder="ör. -264,37 (zarardaysan eksi)"></div>
+</div>
+<div class="pricebox" style="margin-top:12px">
+  <div class="row" style="justify-content:flex-start;gap:8px;flex-wrap:wrap">
+    <span class="mini">Güncel fiyat:</span>
+    <b class="f-price-text">{{ fiyat_ph or "Fon kodunu yazınca TEFAS'tan otomatik gelir" }}</b>
+    <button type="button" class="link mini" onclick="this.closest('.pricebox').querySelector('.f-fiyat').style.display='';this.style.display='none'">Bankamdaki fiyat farklı</button>
+  </div>
+  <div class="f-fiyat" style="display:none;margin-top:6px"><input name="fiyat" value="{{ v.fiyat if v else '' }}" placeholder="Bankanda görünen güncel fiyat (ör. 25,957791)"></div>
+</div>
+<p class="mini f-hint" style="margin:8px 0 0"></p>

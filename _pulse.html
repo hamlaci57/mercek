@@ -1,0 +1,20 @@
+{# p = opinion_pulse sonucu, code = fon kodu, mini = sadece çubuk #}
+{% if p.n %}
+  {% set maj = {'olumlu':'Çoğunluk olumlu düşünüyor','olumsuz':'Çoğunluk olumsuz düşünüyor','notr':'Çoğunluk nötr / soru soruyor','karisik':'Görüşler karışık, net bir çoğunluk yok'}[p.majority] %}
+  {% if not mini %}<div class="pulsehead"><b>{{ maj }}</b><span class="note">son {{ p.days }} gün · {{ p.n }} yorum</span></div>{% endif %}
+  <div class="pulsebar" title="Olumlu %{{ p.pct.olumlu|round|int }} · Nötr %{{ p.pct.notr|round|int }} · Olumsuz %{{ p.pct.olumsuz|round|int }}">
+    <i class="olumlu" style="width:{{ p.pct.olumlu }}%"></i><i class="notr" style="width:{{ p.pct.notr }}%"></i><i class="olumsuz" style="width:{{ p.pct.olumsuz }}%"></i>
+  </div>
+  {% if mini %}<div class="note" style="font-size:11.5px">{{ maj }} · {{ p.n }} yorum</div>
+  {% else %}
+  <div class="pulselegend">
+    <span><i class="dot olumlu"></i>Olumlu %{{ p.pct.olumlu|round|int }} ({{ p.counts.olumlu }})</span>
+    <span><i class="dot notr"></i>Nötr / soru %{{ p.pct.notr|round|int }} ({{ p.counts.notr }})</span>
+    <span><i class="dot olumsuz"></i>Olumsuz %{{ p.pct.olumsuz|round|int }} ({{ p.counts.olumsuz }})</span>
+  </div>
+  {% if p.words %}<p class="note" style="margin:10px 0 0">Yorumlarda sık geçenler: {% for w in p.words %}<span class="pill">{{ w }}</span> {% endfor %}</p>{% endif %}
+  <p class="note" style="margin:10px 0 0">Bu dağılım, sosyal medyadan derlenen yorumların eğilimidir, tüm yatırımcıları temsil etmez ve yatırım tavsiyesi değildir. Eğilim kurallı bir analizle otomatik belirlenir; hatalıysa yorumun yanından düzeltebilirsin.</p>
+  {% endif %}
+{% else %}
+  <p class="note" style="margin:0">{{ 'Görüş yok' if mini else 'Son ' ~ p.days ~ ' günde bu fonla ilgili kullanıcı görüşü yok. Veri Yönetimi\'nden yorum ekleyebilirsin.' }}</p>
+{% endif %}

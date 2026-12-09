@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Fonlarım{% endblock %}
+{% block h1 %}Fonlarım (banka){% endblock %}
+{% block sub %}Bankandaki gerçek fonlarını PDF ile yükle, güncel değerlerini tek yerden takip et.{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <span class="pill">🏦 BANKADAKİ FONLARIN</span>
+    <h2>{% if hold %}₺{{ total|tl }}{% else %}Henüz yüklenmedi{% endif %}</h2>
+    {% if secili %}<p style="margin:-4px 0 6px;color:#d9ef91;font-weight:700">{{ secili }}</p>{% endif %}
+    <p>{% if hold %}{{ hold|length }} fon · güncel TEFAS fiyatlarıyla hesaplandı{% if missing %} (fiyatı olmayan: {{ missing|join(', ') }}){% endif %}{% else %}Bankanın PDF dökümünü yükle, fonların otomatik gelsin.{% endif %}</p>
+  </div>
+</section>
+
+{% if tabs %}
+<div class="banktabs">
+  <a href="{{ url_for('fonlarim') }}" class="{{ 'on' if not secili }}"><b>Tüm bankalar</b><span>₺{{ all_total|tl }}</span></a>
+  {% for t in tabs %}<a href="{{ url_for('fonlarim', banka=t.bank) }}" class="{{ 'on' if secili==t.bank }}"><b>{{ t.bank }}</b><span>₺{{ t.value|tl }} · {{ t.rows|length }} fon</span></a>{% endfor %}
+</div>
+{% endif %}
+{% if hold %}
+<div class="stats">
+  <div class="stat"><span class="k">Güncel değer</span><span class="v">₺{{ total|tl }}</span></div>
+  <div class="stat"><span class="k">Toplam maliyet</span><span class="v">₺{{ cost|tl }}</span></div>
+  <div class="stat"><span class="k">Kâr / zarar</span><span class="v {{ 'up' if total>=cost else 'down' }}">{{ '+' if total>=cost }}₺{{ (total-cost)|tl }}</span></div>
+</div>
+{% endif %}
+
+<div class="side">
+  <div>
+    {% if hold %}
+    <section class="card">
+      <div class="cardhead"><h3>Elimdeki fonlar</h3><span class="mini">Gerçek varlıkların · sanal portföyden ayrı tutulur</span></div>
+      <div class="tablewrap"><table>
+        <tr><th>Fon</th><th class="n">Adet</th><th class="n">Birim fiyat</th><th class="n">Güncel değer</th><th class="n">İlk alış tutarı</th><th class="n">Kâr / zarar</th><th>Risk</th><th></th></tr>
+        {% for g2 in groups %}
+        <tr class="bankrow"><td colspan="8"><div class="row"><span>🏦 <b>{{ g2.bank }}</b> <span class="mini">· {{ g2.rows|length }} fon</span></span>
+          <span class="mini">Değer <b>₺{{ g2.value|tl }}</b> · K/Z <b class="{{ 'up' if g2.pl>=0 else 'down' }}">{{ '+' if g2.pl>=0 }}₺{{ g2.pl|tl }}</b></span></div></td></tr>
+        {% for h in g2.rows %}{% set g = sym(h.category) %}
+        <tr>
+          <td><div style="display:flex;gap:10px;align-items:center"><span class="symbol {{ g[1] }}" style="width:34px;height:34px">{{ g[0] }}</span>
+            <div><a href="{{ url_for('fon', code=h.code) }}"><b>{{ h.code }}</b></a>{% with t={'star': h.star, 'color': h.color}, ro=true %}{% include "_tag.html" %}{% endwith %}<div class="mini" style="max-width:260px">{{ h.title }}</div></div></div></td>
+          <td class="n">{{ h.units|tl(4) }}</td>
+          <td class="n">{% if h.tasfiye %}<span class="tasfiye-badge">Tasfiyede</span><div class="mini">TEFAS ₺0 · değer bankadan</div>{% elif h.price %}₺{{ h.price|tl(6) }}<div class="mini">{{ h.price_date }}</div>{% else %}<span class="mini">fiyat yok</span>{% endif %}</td>
+          <td class="n"><b>{{ '₺' ~ h.value|tl if h.value is not none else '—' }}</b></td>
+          <td class="n">{{ '₺' ~ h.cost|tl if h.cost else '—' }}</td>
+          <td class="n {{ 'up' if (h.pl or 0)>=0 else 'down' }}">{% if h.pl is not none %}<b>{{ '+' if h.pl>=0 }}₺{{ h.pl|tl }}</b><div>{{ h.pl_pct|pct }}</div>{% else %}—{% endif %}</td>
+          <td>{% with r = risk_of(h.code), mini = true %}{% include "_risk.html" %}{% endwith %}</td>
+          <td><a class="btn ghost sm" href="{{ url_for('fonlarim_duzenle', code=h.code, banka=h.bank) }}">✎ Düzenle</a></td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </table></div>
+      {% if cats|length > 1 %}
+      <h3 style="margin-top:18px">Dağılım</h3>
+      {% for c, p in cats %}<div class="row mini" style="margin-top:8px"><span>{{ c }}</span><b>%{{ p|round|int }}</b></div><div class="bar"><i style="width:{{ p }}%"></i></div>{% endfor %}
+      {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="cardhead"><h3>İşlem kayıtları</h3>
+        {% if txs %}<form class="inline" method="post" action="{{ url_for('fonlarim_temizle') }}" onsubmit="return confirm('Tüm banka fonu kayıtları silinsin mi?')"><button class="btn danger sm">Tümünü sil</button></form>{% endif %}</div>
+      {% if txs %}
+      <div class="tablewrap"><table>
+        <tr><th>Tarih</th><th>Banka</th><th>Fon</th><th>Tür</th><th class="n">Adet</th><th class="n">Fiyat</th><th class="n">Tutar</th><th>Kaynak</th><th></th></tr>
+        {% for t in txs %}
+        <tr><td>{{ t.date }}</td><td class="mini">{{ t.bank or NO_BANK }}</td><td><b>{{ t.fund_code }}</b></td>
+          <td>{{ {'AL':'Alış','SAT':'Satış','ELDE':'Eldeki (özet)'}[t.side] }}</td>
+          <td class="n">{{ t.units|tl(4) }}</td><td class="n">{{ t.price|tl(6) if t.price else '—' }}</td>
+          <td class="n">{{ t.amount|tl if t.amount else '—' }}</td><td class="mini">{{ t.source }}</td>
+          <td><form class="inline" method="post" action="{{ url_for('fonlarim_islem_sil', tid=t.id) }}"><button class="btn danger sm" title="Sil">✕</button></form></td></tr>
+        {% endfor %}
+      </table></div>
+      {% else %}
+      <div class="empty"><i>🏦</i>Henüz kayıt yok. Sağdaki alandan bankanın PDF'ini ya da ekran görüntüsünü yükle.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div>
+    <section class="card tint-lime">
+      <h3>PDF ya da ekran görüntüsünden yükle</h3>
+      <p class="note" style="margin-top:0">Bankanın <b>portföy / fon dökümü PDF'ini</b> ya da mobil uygulamadaki <b>"Fonlarım" ekranının görüntüsünü</b> (PNG/JPG) buraya bırak. Birden fazla dosya seçebilirsin. Ekran görüntüsünde fon adı ya da kodu, pay adedi ve tutar görünsün.</p>
+      {% if not n_list %}<div class="notice">İpucu: Fon adlarının doğru tanınması için önce <a href="{{ url_for('fonlar') }}">Fonları keşfet</a> sayfasından TEFAS fon listesini bir kez indir.</div>{% endif %}
+      <form method="post" action="{{ url_for('fonlarim_pdf') }}" enctype="multipart/form-data">
+        <label style="margin-top:0">Bu dosya hangi bankadan?</label>
+        <input name="banka" list="bankalar" placeholder="ör. Ziraat Bankası" value="{{ secili if secili and secili != NO_BANK else '' }}" required>
+        <label>Dosya</label>
+        <input type="file" name="dosya" accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple required>
+        <label>PDF şifresi (varsa)</label>
+        <input type="password" name="sifre" placeholder="Şifresizse boş bırak" autocomplete="off">
+        <button class="btn wide" style="margin-top:12px" onclick="this.textContent='Okunuyor… (ekran görüntüsünde birkaç saniye sürer)'">Dosyayı tara →</button>
+      </form>
+      <p class="mini" style="margin-bottom:0">🔒 Dosya yalnızca bilgisayarında, bellekte okunur ve kaydedilmez; internete gönderilmez. Kaydedilen tek şey, önizlemede onayladığın fon satırlarıdır. Şifre de saklanmaz.</p>
+    </section>
+    <section class="card">
+      <h3>Elle fon ekle</h3>
+      <form method="post" action="{{ url_for('fonlarim_elle') }}" class="holding">
+        <div class="grid g2" style="gap:0 10px">
+          <div><label>Banka</label><input name="banka" list="bankalar" placeholder="ör. Ziraat Bankası" value="{{ secili if secili and secili != NO_BANK else '' }}"></div>
+          <div><label>Fon kodu</label><input name="kod" required placeholder="ör. KZL" maxlength="6" style="text-transform:uppercase"></div>
+        </div>
+        {% with mod = 'maliyet_kz', v = none %}{% include "_holding_form.html" %}{% endwith %}
+        <button class="btn sm" style="margin-top:12px">Ekle</button>
+        <p class="mini" style="margin-bottom:0">Aynı bankaya aynı fonu tekrar eklersen eski kaydın yerine geçer.</p>
+      </form>
+    </section>
+    <section class="card">
+      <h3>Nasıl hesaplanıyor?</h3>
+      <p class="note" style="margin:0 0 6px"><b>Güncel değer</b> = adet × güncel birim fiyat (TEFAS)</p>
+      <p class="note" style="margin:0 0 6px"><b>Kâr / zarar</b> = güncel değer − ilk alış tutarı</p>
+      <p class="note" style="margin:0 0 6px">Bankan adet göstermiyorsa (Ziraat gibi): <b>adet</b> = (maliyet + kâr/zarar) ÷ güncel fiyat</p>
+      <p class="note" style="margin:0">Herhangi iki bilgiyle üçüncüsü hesaplanır. Bu bir takip aracıdır; banka hesabına bağlanmaz, işlem yapmaz. Bir fonu değiştirmek için tablodaki <b>✎ Düzenle</b>'ye bas.</p>
+    </section>
+  </div>
+</div>
+<datalist id="bankalar">{% for b in banks %}<option value="{{ b }}">{% endfor %}</datalist>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='form.js') }}"></script>{% endblock %}

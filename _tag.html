@@ -1,0 +1,14 @@
+{# Fon etiketi. code = fon kodu; t = tag_of(code); ro = sadece göster; size = 'sm' #}
+{% if ro %}
+  <span class="tagro">{% if t.star %}<span class="star on" title="Yıldızlı">★</span>{% endif %}{% if t.color %}<span class="tdot" style="background:{{ TAGS[t.color].hex }}" title="{{ TAGS[t.color].ad }}"></span>{% endif %}</span>
+{% else %}
+  <span class="tagctl">
+    <form class="inline" method="post" action="{{ url_for('fon_etiket', code=code) }}"><input type="hidden" name="yildiz" value="1">
+      <button class="star {{ 'on' if t.star }}" title="{{ 'Yıldızı kaldır' if t.star else 'Yıldızla: listenin en üstünde durur' }}">{{ '★' if t.star else '☆' }}</button></form>
+    {% for k, v in TAGS.items() %}
+    <form class="inline" method="post" action="{{ url_for('fon_etiket', code=code) }}"><input type="hidden" name="renk" value="{{ '' if t.color==k else k }}">
+      <button class="tdot {{ 'on' if t.color==k }}" style="background:{{ v.hex }}" title="{{ ('Rengi kaldır: ' if t.color==k else '') ~ v.ad }}"></button></form>
+    {% endfor %}
+    {% if t.color and not compact %}<span class="mini" style="margin-left:4px">{{ TAGS[t.color].ad }}</span>{% endif %}
+  </span>
+{% endif %}

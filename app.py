@@ -20,10 +20,24 @@ import shutil
 # Sunucu (internet) sürümü: MERCEK_DEMO=1 iken herkes misafirdir; banka sayfaları kapalıdır.
 DEMO = os.environ.get("MERCEK_DEMO") == "1"
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder=".", static_folder=None)
+
+# Düz paket: sayfa şablonları ve tasarım dosyaları ana klasörde. Yalnızca bu dosyalar dışarı verilir.
+_STATIC_OK = {"style.css", "form.js", "logo.svg", "logo-koyu.svg", "logo-tek-renk.svg"}
+
+
+@app.route("/static/<path:filename>", endpoint="static")
+def _static(filename):
+    from flask import abort, send_from_directory
+    if filename not in _STATIC_OK:
+        abort(404)
+    return send_from_directory(os.path.dirname(os.path.abspath(__file__)), filename)
+
 app.secret_key = os.environ.get("SECRET_KEY", "mercek-prototip-yerel")
 if DEMO and not os.path.exists(db.DB_PATH):
     _seed = os.path.join(db.BASE_DIR, "veri_demo", "mercek_demo.db")
+    if not os.path.exists(_seed):
+        _seed = os.path.join(db.BASE_DIR, "mercek_demo.db")
     if os.path.exists(_seed):
         os.makedirs(os.path.dirname(db.DB_PATH), exist_ok=True)
         shutil.copy(_seed, db.DB_PATH)

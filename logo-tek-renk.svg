@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="mercek logosu">
+  <defs>
+    <linearGradient id="mbgm" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <clipPath id="mlensm"><circle cx="29" cy="27" r="13.6"/></clipPath>
+    <mask id="moutm"><rect width="64" height="64" fill="#fff"/><circle cx="29" cy="27" r="13.6" fill="#000"/></mask>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#mbgm)"/>
+  <!-- merceğin camı -->
+  <circle cx="29" cy="27" r="16" fill="#fbfdf2"/>
+
+  <!-- çerçeve ve sap -->
+  <circle cx="29" cy="27" r="16" fill="none" stroke="#25352c" stroke-width="4.6"/>
+  <path d="M40.8 38.8 L52 50" stroke="#25352c" stroke-width="7.4" stroke-linecap="round"/>
+  <!-- merceğin içinde "m": son ayağı yükselen oka dönüşür -->
+  <path d="M20.5 34.5 V22.5 L27.5 29.5 L34.5 22.5 V34.5" fill="none" stroke="#25352c" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34.5 22.5 L43.4 13.6" fill="none" stroke="#fbfdf2" stroke-width="7.4" stroke-linecap="round" mask="url(#moutm)"/>
+  <path d="M34.5 22.5 L43.4 13.6" fill="none" stroke="#25352c" stroke-width="3.8" stroke-linecap="round"/>
+  <path d="M47.4 9.6 L46.2 17.4 L39.6 10.8 Z" fill="#25352c" stroke="#25352c" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoş geldin · mercek</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="welcome">
+  <form class="box" method="post">
+    <img src="{{ url_for('static', filename='logo.svg') }}" alt="mercek logosu">
+    <h1>mercek<span style="color:#8cc63f">.</span>'e hoş geldin</h1>
+    <p class="sub" style="margin:0">Para sanal. Piyasa gerçek. Deneyim senin.</p>
+    {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}" style="margin-top:14px">{{ m }}</div>{% endfor %}{% endwith %}
+    <input name="ad" placeholder="Sana nasıl hitap edelim?" value="{{ ad or '' }}" maxlength="40" autofocus required>
+    <button class="btn wide" style="margin-top:12px;padding:13px">Başla →</button>
+    <p class="mini" style="margin:16px 0 0">Bu prototip yalnızca senin bilgisayarında çalışır; adın da sadece burada saklanır.</p>
+  </form>
+</div>
+</body>
+</html>

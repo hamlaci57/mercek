@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Ana sayfa{% endblock %}
+{% block h1 %}Merhaba, {{ user_name or "yatırım kâşifi" }}!{% endblock %}
+{% block sub %}Bugün de gerçek piyasaları kaynağıyla keşfedelim.{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="pill">✳ SANAL PORTFÖY</span>
+    <h2>₺{{ s.total|tl }}</h2>
+    <p>Para sanal. Piyasa gerçek. Deneyim senin.</p>
+    <a class="btn" href="{{ url_for('fonlar') }}">Fonları keşfet &nbsp;→</a>
+  </div>
+  <svg class="heroart" viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs><mask id="ho"><rect width="240" height="220" fill="#fff"/><circle cx="112" cy="100" r="52" fill="#000"/></mask></defs>
+    <circle cx="120" cy="110" r="96" fill="#2c6a4f"/>
+    <circle cx="112" cy="100" r="60" fill="#f6fbe4"/>
+    <circle cx="112" cy="100" r="60" fill="none" stroke="#d9ef91" stroke-width="16"/>
+    <path d="M155 143l42 42" stroke="#d9ef91" stroke-width="24" stroke-linecap="round"/>
+    <path d="M80 128V84l32 32 32-32v44" fill="none" stroke="#20543f" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M144 84l36-36" fill="none" stroke="#f6fbe4" stroke-width="26" stroke-linecap="round" mask="url(#ho)"/>
+    <path d="M144 84l36-36" fill="none" stroke="#8fcb57" stroke-width="14" stroke-linecap="round"/>
+    <path d="M196 32l-5 31-26-26z" fill="#8fcb57" stroke="#8fcb57" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M31 44l8 13m-17 7 14 2M205 86v19m-9-9h19M51 190v14m-7-7h14" stroke="#f6d98e" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+</section>
+
+<div class="stats {{ 's4' if bank and not guest }}">
+  <div class="stat"><span class="k">Kullanılabilir sanal nakit</span><span class="v">₺{{ s.cash|tl }}</span></div>
+  <div class="stat" title="Sanal portföyde aldığın fonların bugünkü değeri"><span class="k">Sanal aldığın fonların değeri</span><span class="v">₺{{ (s.invested_value + s.pending_buy)|tl }}</span></div>
+  <div class="stat" title="Başlangıçtaki 100.000 TL'ye göre kazanç ya da kayıp"><span class="k">Sanal kâr / zarar</span><span class="v {{ 'up' if s.pl>=0 else 'down' }}">{{ '+' if s.pl>=0 }}₺{{ s.pl|tl }}</span></div>
+  {% if bank and not guest %}<div class="stat"><span class="k">Banka fonlarım (gerçek)</span><span class="v">₺{{ bank_total|tl }}</span></div>{% endif %}
+</div>
+
+{% if show_onboarding %}
+<section class="card tint-lime">
+  <div class="cardhead"><h3>3 adımda başla</h3><span class="mini">Tamamladıkların işaretlenir</span></div>
+  <div class="steps">
+    {% for t, d, href, done in onboarding %}
+      <a class="step {{ 'done' if done }}" href="{{ href }}"><span class="n">{{ '✓' if done else loop.index }}</span><div><b>{{ t }}</b><span>{{ d }}</span></div></a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="g-home">
+  <section class="card">
+    <div class="cardhead"><h3>{{ 'Radarındaki fonlar' if n_funds else 'Fon dünyasına göz at' }}</h3><a class="more" href="{{ url_for('fonlar') }}">Tümü →</a></div>
+    <div class="mini">Son yayımlanan fiyatlar ve günlük değişim</div>
+    {% for f in funds %}{% set g = sym(f.category) %}
+      <a class="frow" href="{{ url_for('fon', code=f.code) }}">
+        <span class="symbol {{ g[1] }}">{{ g[0] }}</span>
+        <span><b>{{ f.code }}</b>{% with t={'star': f.star, 'color': f.color}, ro=true %}{% include "_tag.html" %}{% endwith %}{% if f.is_demo %} <span class="chip demo">Örnek</span>{% endif %}<span class="nm">{{ f.title }}</span></span>
+        <span class="r"><b>₺{{ f.price|tl(6) if f.price else '—' }}</b><span class="mini" style="display:block">Pay fiyatı</span></span>
+        <span class="r {{ 'up' if (f.change or 0)>=0 else 'down' }}"><b>{{ f.change|pct }}</b></span>
+      </a>
+    {% else %}
+      <div class="empty"><i>◉</i>Henüz takip ettiğin fon yok.<br><a href="{{ url_for('fonlar') }}">Fonları keşfet →</a></div>
+    {% endfor %}
+  </section>
+  <section class="card">
+    <div class="cardhead"><h3>Piyasa gündemi</h3><a class="more" href="{{ url_for('gundem') }}">Tümü →</a></div>
+    <div class="mini">Resmî açıklamalar ve haberler, kaynağıyla</div>
+    {% for n in news %}
+      <a class="news" href="{{ n.url if n.url else url_for('gundem', fon=n.fund_code or '') }}" {% if n.url %}target="_blank" rel="noopener"{% endif %}>
+        <span class="chip {{ n.source_type }}">{{ SOURCE_LABELS[n.source_type] }}</span>{% if n.is_demo %} <span class="chip demo">Örnek</span>{% endif %}
+        <b>{{ n.title or n.content[:70] }}{{ ' ↗' if n.url }}</b>
+        <div class="mini">{{ n.content[:120] }}{{ '…' if n.content|length > 120 }}</div>
+        <div class="mini" style="margin-top:5px">{{ n.source_name }} · {{ n.published_at[:10] }}{% if n.fund_code %} · {{ n.fund_code }}{% endif %}</div>
+      </a>
+    {% else %}
+      <div class="empty">Henüz gündem kaydı yok.</div>
+    {% endfor %}
+  </section>
+</div>
+
+<div class="aiband">
+  <div class="mascot">✳</div>
+  <div><h3>Aklına takılanı Mercek'e sor.</h3><p>Duyduğun bir iddiayı resmî kaynaklarla karşılaştır, kavramları öğren.</p></div>
+  <a class="btn" href="{{ url_for('ai') }}">Mercek AI →</a>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Veri Yönetimi{% endblock %}
+{% block h1 %}Veri yönetimi{% endblock %}
+{% block sub %}Fiyatlar, yorumlar, KAP ve haber kayıtları. Prototip hiçbir siteye izinsiz bağlanmaz.{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>TEFAS bağlantısı</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+    <form class="inline" method="post" action="{{ url_for('veri_tefas_test') }}"><button class="btn ghost sm" onclick="this.textContent='Test ediliyor…'">TEFAS bağlantı testi</button></form>
+    <form class="inline" method="post" action="{{ url_for('veri_tefas_liste') }}"><input type="hidden" name="geri" value="veri"><button class="btn ghost sm" onclick="this.textContent='İndiriliyor…'">{{ 'Fon listesini yenile' if n_list else 'TEFAS fon listesini indir' }}</button></form>
+    <span class="note">{% if n_list %}Listede {{ n_list }} fon var (güncelleme: {{ list_updated }}).{% else %}Aramak için önce fon listesini bir kez indir.{% endif %}</span>
+  </div>
+  <p class="note" style="margin:6px 0 0">Fon aramak ve takibe almak için <a href="{{ url_for('fonlar') }}">Fonları keşfet</a> sayfasını kullan. Bankandaki fonlar için <a href="{{ url_for('fonlarim') }}">Fonlarım</a>.</p>
+</div>
+
+<div class="card">
+  <h2>Takip ettiğin fonlar</h2>
+  <table>
+    <tr><th>Kod</th><th>Ad / kategori</th><th>Valör</th><th>Son fiyat</th><th>Kayıt</th><th>Yorum</th><th></th></tr>
+    {% for f in funds %}
+    <tr>
+      <td><a href="{{ url_for('fon', code=f.code) }}"><b>{{ f.code }}</b></a>{% if f.is_demo %}<br><span class="chip demo">Örnek</span>{% endif %}</td>
+      <td>{{ f.title }}<br><span class="note">{{ f.category }}</span></td>
+      <td>T+{{ f.buy_valor }} / T+{{ f.sell_valor }}</td>
+      <td>{% if f.last %}{{ f.last.price|tl(4) }}<br><span class="note">{{ f.last.date }} · {{ f.last.source }}</span>{% else %}-{% endif %}</td>
+      <td>{{ f.n_items }}</td>
+      <td>{{ f.n_comments }}</td>
+      <td style="white-space:nowrap">
+        <a class="btn sm" href="{{ url_for('veri', fon=f.code) }}#yorum">Yorum ekle</a>
+        {% if not f.is_demo %}
+        <form class="inline" method="post" action="{{ url_for('veri_tefas', code=f.code) }}"><button class="btn ghost sm" onclick="this.textContent='Çekiliyor…'">Fiyatı güncelle</button></form>
+        {% endif %}
+        <form class="inline" method="post" action="{{ url_for('veri_fon_takip', code=f.code) }}"><button class="btn ghost sm">{{ 'Takipten çık' if f.watched else 'Takip et' }}</button></form>
+        <form class="inline" method="post" action="{{ url_for('veri_fon_sil', code=f.code) }}" onsubmit="return confirm('{{ f.code }} ve tüm verileri silinsin mi?')"><button class="btn danger sm">Sil</button></form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="empty">Fon yok.</td></tr>{% endfor %}
+  </table>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+    <form class="inline" method="post" action="{{ url_for('veri_tefas', code='_hepsi') }}"><button class="btn ghost sm">Tüm gerçek fonların fiyatlarını güncelle</button></form>
+  </div>
+  <details style="margin-top:16px">
+    <summary>+ Fonu elle ekle / düzenle (kategori, valör)</summary>
+    <form method="post" action="{{ url_for('veri_fon_ekle') }}">
+      <div class="grid g3">
+        <div><label>Fon kodu (TEFAS)</label><input name="kod" required placeholder="Örn: üç harfli kod"></div>
+        <div><label>Fon adı (boş bırakırsan TEFAS'tan gelir)</label><input name="ad"></div>
+        <div><label>Kategori</label><select name="kategori">{% for c in CATEGORIES %}<option>{{ c }}</option>{% endfor %}</select></div>
+        <div><label>Alım valörü (iş günü)</label><input name="alim_valor" type="number" min="0" max="10" value="1"></div>
+        <div><label>Satım valörü (iş günü)</label><input name="satim_valor" type="number" min="0" max="10" value="2"></div>
+      </div>
+      <p class="note">Valör bilgisini fonun TEFAS sayfasından ya da izahnamesinden kontrol et.</p>
+      <button class="btn" style="margin-top:8px">Kaydet</button>
+    </form>
+  </details>
+  <details style="margin-top:10px">
+    <summary>+ Fiyat dosyası yükle (elle)</summary>
+    <p class="note">Fiyatları TEFAS sitesindeki fon sayfasından ya da tarihsel veri tablosundan kendin alıp Excel'e yapıştır, iki sütun bırak: <b>tarih</b> ve <b>fiyat</b>. Sonra "Farklı kaydet → CSV (noktalı virgülle ayrılmış)" ile kaydedip buraya yükle. Tarih <code>05.12.2026</code> ya da <code>2026-12-05</code>, fiyat <code>6,216344</code> biçiminde olabilir.</p>
+    <form method="post" action="{{ url_for('veri_fiyat_csv') }}" enctype="multipart/form-data">
+      <div class="grid g3">
+        <div><label>Fon</label><select name="fon" required>{% for f in funds %}<option>{{ f.code }}</option>{% endfor %}</select></div>
+        <div><label>Dosya (.csv)</label><input type="file" name="dosya" accept=".csv,.txt" required></div>
+        <div style="align-self:end"><button class="btn">Fiyatları yükle</button></div>
+      </div>
+    </form>
+    <p class="note">"TEFAS fiyatı çek" butonu TEFAS'ın herkese açık sayfasının kullandığı uç noktadan veri alır; bu uç nokta resmî olarak belgelenmiş bir API değildir. En temiz yol için fiyatları elle yükleyebilirsin.</p>
+  </details>
+</div>
+
+<div class="card" id="yorum">
+  <h2>2 · Sosyal medya yorumlarını ekle</h2>
+  <p class="note">X'te (ya da başka bir platformda) fonu arat, yorumları oku ve buraya <b>her satıra bir yorum</b> gelecek şekilde yapıştır. Kullanıcı adı, profil ve link <b>yazma</b>; yazarsan da metindeki @etiketler ve linkler otomatik gizlenir. Her yorum otomatik olarak olumlu / nötr / olumsuz diye etiketlenir ve fonun görüş nabzına eklenir.</p>
+  <form method="post" action="{{ url_for('veri_yorumlar') }}">
+    <div class="grid g3">
+      <div><label>Fon</label><select name="fon" required>{% for f in funds %}<option {{ 'selected' if f.code==pre }}>{{ f.code }}</option>{% endfor %}</select></div>
+      <div><label>Platform</label><select name="platform"><option>X</option><option>Ekşi Sözlük</option><option>Reddit</option><option>Instagram</option><option>YouTube</option><option>Anket</option><option>Görüşme</option><option>Diğer</option></select></div>
+      <div><label>Yorumların tarihi</label><input type="date" name="tarih" value="{{ today }}"></div>
+    </div>
+    <label>Yorumlar (her satıra bir tane)</label>
+    <textarea name="metin" style="min-height:150px" required placeholder="Bu fon son ayda çok iyi gitti, memnunum.&#10;Yönetim ücreti yüksek, çıkmayı düşünüyorum.&#10;2026-12-03 | Satırın başına tarih yazarsan o tarihle kaydedilir."></textarea>
+    <button class="btn" style="margin-top:10px">Yorumları ekle</button>
+  </form>
+  <details style="margin-top:12px">
+    <summary>Neden elle? (sunumda sorulursa)</summary>
+    <p class="note">X ve benzeri platformlar, izinsiz otomatik veri çekmeyi (scraping) kullanım şartlarında yasaklar; resmî X API ise ücretlidir. Bu yüzden prototipte yorumlar ekip tarafından elle derlenmiş ve anonimleştirilmiştir. Ürün aşamasında veri, platformun resmî API'si üzerinden aynı biçimde (anonim, fon bazında toplu eğilim olarak) alınacaktır.</p>
+  </details>
+</div>
+
+<div class="card" style="border-style:dashed">
+  <h2>Yol haritası · Resmî X API entegrasyonu <span class="chip demo">Yatırım sonrası</span></h2>
+  <p class="note">Yorum toplama altyapısı resmî API'ye geçişe hazırdır: anonimleştirme, eğilim etiketleme ve görüş nabzı aynı kalır, yalnızca veri girişi otomatikleşir. X API kullandıkça öde modeliyle çalışır; okunan gönderi başına yaklaşık 0,005 $. Örnek: 50 fon × günde 20 gönderi ≈ 1.000 gönderi/gün ≈ 5 $/gün ≈ 150 $/ay.</p>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>3 · KAP / haber kaydı ekle</h2>
+    <form method="post" action="{{ url_for('veri_kayit') }}">
+      <div class="grid g2">
+        <div><label>Kaynak türü</label><select name="tur">{% for k in ['resmi','haber','kullanici','ai'] %}<option value="{{ k }}">{{ SOURCE_LABELS[k] }}</option>{% endfor %}</select></div>
+        <div><label>Fon</label><select name="fon"><option value="">(genel piyasa)</option>{% for f in funds %}<option>{{ f.code }}</option>{% endfor %}</select></div>
+        <div><label>Kaynak adı</label><input name="kaynak_adi" placeholder="KAP / haber sitesi adı"></div>
+        <div><label>Yayın tarihi</label><input name="tarih" type="datetime-local"></div>
+      </div>
+      <label>Başlık</label><input name="baslik">
+      <label>Kısa içerik / özet</label><textarea name="icerik" required></textarea>
+      <div class="grid g2">
+        <div><label>Kaynak linki</label><input name="link" placeholder="https://www.kap.org.tr/..."></div>
+        <div><label>Fonla bağlantı düzeyi</label><select name="duzey">{% for k,v in LEVEL_LABELS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      </div>
+      <button class="btn" style="margin-top:10px">Gündeme ekle</button>
+    </form>
+  </div>
+  <div>
+    <div class="card">
+      <h2>4 · CSV ile toplu ekle / dışa aktar</h2>
+      <form method="post" action="{{ url_for('veri_csv') }}" enctype="multipart/form-data">
+        <input type="file" name="dosya" accept=".csv" required>
+        <button class="btn sm" style="margin-top:8px">CSV yükle</button>
+      </form>
+      <p class="note">Sütunlar: <code>tarih;kaynak_turu;kaynak_adi;baslik;icerik;link;fon_kodu;baglanti_duzeyi</code> · <a href="{{ url_for('veri_ornek_csv') }}">Örnek şablonu indir</a>. <code>kaynak_turu</code>: resmi, haber, yorum.</p>
+      <p><a class="btn ghost sm" href="{{ url_for('veri_disa', tur='kullanici') }}">Yorumları indir (CSV)</a>
+         <a class="btn ghost sm" href="{{ url_for('veri_disa') }}">Tüm kayıtları indir</a></p>
+      <p class="note">İndirdiğin CSV'yi Excel'de açıp raporun ekine veri örneği olarak koyabilirsin.</p>
+    </div>
+    <div class="card">
+      <h2>5 · Örnek (demo) veri</h2>
+      <p class="note">Örnek veriler hayalî fonlar ve içeriklerdir; sitede "ÖRNEK" rozetiyle görünür. Gerçek verilerini ekledikten sonra silebilirsin.</p>
+      {% if has_demo %}
+        <form class="inline" method="post" action="{{ url_for('veri_demo', islem='sil') }}" onsubmit="return confirm('Örnek veriler silinsin mi?')"><button class="btn danger sm">Örnek verileri sil</button></form>
+      {% else %}
+        <form class="inline" method="post" action="{{ url_for('veri_demo', islem='yukle') }}"><button class="btn ghost sm">Örnek verileri yükle</button></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>İşlem günlüğü</h2>
+  <table>{% for l in logs %}<tr><td class="note" style="white-space:nowrap">{{ l.at }}</td><td><b>{{ l.kind }}</b></td><td style="white-space:pre-wrap;font-size:13px">{{ l.message }}</td></tr>{% else %}<tr><td class="empty">Henüz kayıt yok.</td></tr>{% endfor %}</table>
+</div>
+{% endblock %}

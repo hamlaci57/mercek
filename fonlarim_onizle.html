@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Önizleme{% endblock %}
+
+{% block h1 %}Dosyadan bulunanlar{% endblock %}
+
+{% block sub %}Kaydetmeden önce kontrol et: yanlış olanı düzelt ya da işaretini kaldır.{% endblock %}
+
+{% block content %}
+{% for n in notes %}<div class="flash ok">{{ n }}</div>{% endfor %}
+{% if not has_known %}<div class="notice">TEFAS fon listesi indirilmediği için yalnızca kodu açıkça yazılan fonlar tanındı. Daha iyi sonuç için <a href="{{ url_for('fonlar') }}">fon listesini indirip</a> PDF'i tekrar yükle.</div>{% endif %}
+<form method="post" action="{{ url_for('fonlarim_kaydet') }}">
+  <input type="hidden" name="n" id="n" value="{{ rows|length }}">
+  <section class="card tint-lime" style="padding:14px 20px">
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
+      <label style="margin:0">🏦 Bu fonlar hangi bankada?</label>
+      <input name="banka" list="bankalar" value="{{ bank }}" required style="max-width:280px" placeholder="ör. Ziraat Bankası">
+      <span class="mini">Fonlarım sayfasında bu bankanın altında ayrı listelenir.</span>
+    </div>
+    <datalist id="bankalar">{% for b in banks %}<option value="{{ b }}">{% endfor %}</datalist>
+  </section>
+  <section class="card">
+    <div class="cardhead"><h3>{{ rows|length }} satır bulundu</h3>
+      <span class="mini">Güven: <span class="conf-yuksek">● yüksek</span> adet×fiyat=tutar tuttu · <span class="conf-orta">● orta</span> · <span class="conf-dusuk">● düşük</span> kontrol et</span></div>
+    <div class="tablewrap"><table id="satirlar">
+      <tr><th><input type="checkbox" checked onclick="document.querySelectorAll('.sec').forEach(c=>c.checked=this.checked)"></th>
+        <th>Fon kodu</th><th>Tarih</th><th>Tür</th><th>Adet</th><th>Güncel fiyat</th><th>Maliyet (TL)</th><th>Kâr / zarar (TL)</th><th>Dosyada okunan satır</th><th></th></tr>
+      {% for r in rows %}{% set i = loop.index0 %}
+      <tr>
+        <td><input class="sec" type="checkbox" name="sec_{{ i }}" value="1" {{ 'checked' if r.confidence != 'dusuk' }}>
+          <input type="hidden" name="kaynak_{{ i }}" value="{{ r.source }}"></td>
+        <td style="min-width:90px"><input name="kod_{{ i }}" value="{{ r.code }}" maxlength="6" style="width:80px;font-weight:700">
+          <div class="mini conf-{{ r.confidence }}" style="max-width:180px">● {{ r.title[:40] if r.title else 'TEFAS listesinde adı yok' }}</div></td>
+        <td><input type="date" name="tarih_{{ i }}" value="{{ r.date }}" style="width:140px"></td>
+        <td><select name="yon_{{ i }}" style="width:130px">{% for k, v in sides.items() %}<option value="{{ k }}" {{ 'selected' if r.side==k }}>{{ v }}</option>{% endfor %}</select></td>
+        <td><input name="adet_{{ i }}" value="{{ r.units|tl(6) if r.units else '' }}" style="width:130px"></td>
+        <td><input name="fiyat_{{ i }}" value="{{ r.price|tl(6) if r.price else '' }}" style="width:110px"></td>
+        <td><input name="tutar_{{ i }}" value="{{ r.amount|tl if r.amount else '' }}" style="width:110px"></td>
+        <td><input name="kz_{{ i }}" value="{{ r.pl|tl if r.pl is not none else '' }}" style="width:110px" placeholder="ör. -264,37"></td>
+        <td class="mini" style="max-width:280px;font-family:monospace;font-size:11px">{{ r.line }}{% if r.note %}<div style="font-family:inherit;color:#8a5a12;margin-top:4px">ⓘ {{ r.note }}</div>{% endif %}</td>
+        <td><button type="button" class="btn danger sm" title="Bu satırı kaldır" onclick="this.closest('tr').remove()">✕</button></td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <div class="row" style="justify-content:flex-start;margin-top:12px">
+      <button type="button" class="btn ghost sm" onclick="satirEkle()">+ Okunamayan fonu elle ekle</button>
+      <span class="mini">Fon kodunu yaz; adet, maliyet ve kâr/zarardan <b>herhangi ikisi</b> yeter. Fiyatı boş bırakırsan TEFAS'tan alınır. Yanlışlıkla eklediğin satırı ✕ ile sil.</span>
+    </div>
+  </section>
+  <div class="row" style="justify-content:flex-start">
+    <button class="btn">Seçilenleri kaydet ve takip listeme ekle</button>
+    <a class="btn ghost" href="{{ url_for('fonlarim') }}">Vazgeç</a>
+  </div>
+  <p class="note">Adet boşsa <b>adet = (maliyet + kâr/zarar) ÷ güncel fiyat</b> ile hesaplanır. Kaydedince fonlar takip listene eklenir ve fiyatı olmayanlar için TEFAS'tan güncel fiyat çekilir. Aynı işlem iki kez kaydedilmez.</p>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+function satirEkle(){
+  const n = document.getElementById('n'); const i = parseInt(n.value); n.value = i + 1;
+  const today = new Date().toISOString().slice(0,10);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td><input class="sec" type="checkbox" name="sec_${i}" value="1" checked><input type="hidden" name="kaynak_${i}" value="elle"></td>
+    <td><input name="kod_${i}" maxlength="6" placeholder="KOD" style="width:80px;font-weight:700;text-transform:uppercase"><div class="mini">elle eklendi</div></td>
+    <td><input type="date" name="tarih_${i}" value="${today}" style="width:140px"></td>
+    <td><select name="yon_${i}" style="width:130px"><option value="ELDE">Eldeki (özet)</option><option value="AL">Alış</option><option value="SAT">Satış</option></select></td>
+    <td><input name="adet_${i}" placeholder="bilmiyorsan boş" style="width:130px"></td>
+    <td><input name="fiyat_${i}" placeholder="boşsa TEFAS" style="width:110px"></td>
+    <td><input name="tutar_${i}" placeholder="maliyet" style="width:110px"></td>
+    <td><input name="kz_${i}" placeholder="kâr/zarar" style="width:110px"></td>
+    <td class="mini">Elle eklenen satır</td>
+    <td><button type="button" class="btn danger sm" title="Bu satırı kaldır" onclick="this.closest('tr').remove()">✕</button></td>`;
+  document.querySelector('#satirlar tbody, #satirlar').appendChild(tr);
+  tr.querySelector('input[name^=kod]').focus();
+}
+</script>
+{% endblock %}

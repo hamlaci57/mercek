@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}MERCEK AI{% endblock %}
+{% block h1 %}Mercek AI{% endblock %}
+{% block sub %}Araştır. Sorgula. Kaynakları karşılaştır.{% endblock %}
+{% block content %}
+<div class="card tint-lav">
+  <form method="post">
+    <label for="soru">Sorun ya da iddia</label>
+    <input id="soru" name="soru" value="{{ soru }}" placeholder="Örn: DHS fonu yarın düşecek diyorlar / valör ne demek?" autofocus>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn">Sor</button>
+      <a class="btn ghost sm" href="?soru=DHS fonu yarın düşecek diyorlar">Örnek: iddia sorgula</a>
+      <a class="btn ghost sm" href="?soru=valör ne demek">Örnek: terim açıklat</a>
+      <a class="btn ghost sm" href="?soru=TP2 son durum ne">Örnek: fonun son durumu</a>
+      <a class="btn ghost sm" href="?soru=GMA nasıl bir fon">Örnek: fon hakkında bilgi</a>
+      <a class="btn ghost sm" href="?soru=tasfiye ne demek">Örnek: tasfiye nedir</a>
+      <a class="btn ghost sm" href="?soru=en riskli fon türü nedir">Örnek: en riskli fon türü</a>
+      <a class="btn ghost sm" href="?soru=fon yatırımına yeni başlıyorum nelere bakmalıyım">Örnek: yeni başlıyorum</a>
+    </div>
+  </form>
+</div>
+
+{% if res %}
+  {% for w in res.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+  {% for g in res.glossary %}
+    <div class="card" style="border-left:4px solid var(--ai)"><div class="meta"><span class="chip ai">Terim</span><b>{{ g.term|capitalize }}</b></div>{{ g.text }}</div>
+  {% endfor %}
+  {% for t in res.topics %}
+    <section class="card topic">
+      <div class="meta"><span class="chip ai">Mercek bilgi</span><span>Genel bilgi · kişisel yatırım tavsiyesi değildir</span></div>
+      <h2 style="margin:6px 0 10px">{{ t.title }}</h2>
+      {% for p in t.text %}<p>{{ p|safe }}</p>{% endfor %}
+      {% if t.list %}<ul class="topic-list">{% for x in t.list %}<li>{{ x|safe }}</li>{% endfor %}</ul>{% endif %}
+      {% if t.table %}
+      <div class="tablewrap"><table class="risk-table">
+        <tr><th>Fon türü</th><th>Tipik risk değeri</th><th>Kısaca</th></tr>
+        {% for ad, lo, hi, ne in t.table %}
+        <tr><td><b>{{ ad }}</b></td>
+          <td><div class="rt-bar">{% for i in range(1,8) %}<span class="{{ 'on' if lo <= i <= hi }} r{{ i }}"></span>{% endfor %}</div>
+              <span class="mini">{{ lo }}–{{ hi }}</span></td>
+          <td class="mini">{{ ne }}</td></tr>
+        {% endfor %}
+      </table></div>
+      <p class="mini">Tipik aralıklardır. Bir fonun kesin risk değeri izahnamesinde, KAP'ta ve TEFAS'ta yazar.</p>
+      {% endif %}
+      {% if t.after %}<p>{{ t.after|safe }}</p>{% endif %}
+      {% if t.mine_risk is defined %}
+        <h3 style="margin:14px 0 8px">{{ "Takip listesindeki fonlar" if guest else "Senin fonların" }}, riske göre</h3>
+        {% if t.mine_risk %}
+        <div class="mine-list">{% for m in t.mine_risk %}
+          <a class="mine-row" href="{{ url_for('fon', code=m.code) }}"><b>{{ m.code }}</b><span class="mini">{{ m.title }}</span>
+            <span>{% with r = m.risk, mini = true %}{% include "_risk.html" %}{% endwith %}</span></a>
+        {% endfor %}</div>
+        {% else %}<p class="note">Takip ettiğin ya da Fonlarım'a eklediğin fon olunca burada riskine göre sıralanmış hali görünecek.</p>{% endif %}
+      {% endif %}
+      {% if t.mine_perf is defined %}
+        <h3 style="margin:14px 0 8px">Takip ettiğin fonların geçmiş getirisi</h3>
+        {% if t.mine_perf %}
+        <div class="tablewrap"><table><tr><th>Fon</th><th class="n">Son 1 ay</th><th class="n">Son 3 ay</th><th>Dalgalanma</th></tr>
+        {% for m in t.mine_perf %}<tr><td><a href="{{ url_for('fon', code=m.code) }}"><b>{{ m.code }}</b></a> <span class="mini">{{ m.title }}</span></td>
+          <td class="n {{ 'up' if (m.m1 or 0)>=0 else 'down' }}">{{ m.m1|pct }}</td><td class="n {{ 'up' if (m.m3 or 0)>=0 else 'down' }}">{{ m.m3|pct }}</td>
+          <td class="mini">{{ m.vol_txt }}</td></tr>{% endfor %}</table></div>
+        <p class="mini">Gerçek TEFAS fiyatlarından hesaplandı. Geçmiş getiri geleceğin garantisi değildir.</p>
+        {% else %}<p class="note">Takip listende fiyat verisi olan fon yok. Fonları keşfet'ten fon ekleyebilirsin.</p>{% endif %}
+      {% endif %}
+      {% if t.mine_mix is defined %}
+        <h3 style="margin:14px 0 8px">Senin fonlarının tür dağılımı</h3>
+        {% if t.mine_mix %}<ul class="topic-list">{% for ad, cs in t.mine_mix %}<li><b>{{ ad }}</b>: {{ cs|join(', ') }}</li>{% endfor %}</ul>
+        {% if t.mine_mix|length == 1 %}<p class="note">Tüm fonların aynı türde görünüyor.</p>{% endif %}
+        {% else %}<p class="note">Henüz takip ettiğin fon yok.</p>{% endif %}
+      {% endif %}
+    </section>
+  {% endfor %}
+  {% for fc in res.fund_cards %}
+    <section class="card" style="border-left:4px solid var(--green)">
+      <div class="row"><div><b style="font-size:18px">{{ fc.code }}</b> <span class="mini">{{ fc.title }}</span></div>
+        {% if fc.liquidation %}<span class="chip" style="background:#fbe7e7;color:#a33c45">Tasfiye sürecinde</span>{% endif %}</div>
+      <div class="grid g3" style="margin-top:10px">
+        <div><div class="mini">Son fiyat (sistemdeki)</div><b>{{ '₺' ~ fc.price|tl(6) if fc.price else '—' }}</b> <span class="mini">{{ fc.price_date or '' }}</span></div>
+        <div><div class="mini">Günlük değişim</div><b>{{ fc.change|pct }}</b></div>
+        {% if not guest %}<div><div class="mini">Bankadaki payın</div><b>{{ fc.bank_units|tl(4) if fc.bank_units else '—' }}</b></div>{% endif %}
+      </div>
+      {% set pf = fc.perf %}{% set p = fc.profile %}
+      {% if pf %}
+      <div class="stats s4" style="margin:14px 0 4px">
+        <div class="stat"><span class="k">Son 1 hafta</span><span class="v {{ 'up' if (pf.w1 or 0)>=0 else 'down' }}">{{ pf.w1|pct }}</span></div>
+        <div class="stat"><span class="k">Son 1 ay</span><span class="v {{ 'up' if (pf.m1 or 0)>=0 else 'down' }}">{{ pf.m1|pct }}</span></div>
+        <div class="stat"><span class="k">Son 3 ay</span><span class="v {{ 'up' if (pf.m3 or 0)>=0 else 'down' }}">{{ pf.m3|pct }}</span></div>
+        <div class="stat"><span class="k">Dalgalanma (yıllık)</span><span class="v">{{ pf.vol_txt|capitalize if pf.vol is none else ('%' ~ (pf.vol|round(1))|string|replace('.', ',')) }}</span>{% if pf.vol is not none %}<span class="mini">{{ pf.vol_txt }}</span>{% endif %}</div>
+      </div>
+      <div class="mini">TEFAS fiyatları · {{ pf.from }} – {{ pf.to }} ({{ pf.n }} işlem günü) · bu dönemde en büyük düşüş %{{ (pf.mdd|round(1))|string|replace('.', ',') }}. Geçmiş getiri geleceğin garantisi değildir.</div>
+      {% endif %}
+      <div style="margin-top:14px;max-width:560px">{% with r = fc.risk, mini = false %}{% include "_risk.html" %}{% endwith %}</div>
+      <div class="grid g2" style="margin-top:14px">
+        <div>
+          <h3 style="margin-bottom:6px">Bu fon ne yapar? <span class="pill">{{ p.ad }}</span></h3>
+          <p style="margin:0 0 8px">{{ p.ne }}{% if p.katilim %} Katılım fonu olduğu için faizsiz finans ilkelerine uygun araçlarla yatırım yapar.{% endif %}</p>
+          <div class="mini"><b>Risk:</b> {{ p.risk }} · <b>Vade:</b> {{ p.vade }}</div>
+          <p class="mini" style="margin:8px 0 0"><b>Maliyet ve vergi:</b> {{ p.maliyet }}</p>
+        </div>
+        <div>
+          {% if p.uygun %}<h3 style="margin-bottom:6px">Kimler için mantıklı olabilir?</h3>
+          <ul style="margin:0 0 10px;padding-left:18px">{% for x in p.uygun %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+          <h3 style="margin-bottom:6px">Nelere dikkat etmeli?</h3>
+          <ul style="margin:0;padding-left:18px">{% for x in p.dikkat %}<li>{{ x }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+      <p class="mini" style="margin:12px 0 0">Bu bilgiler fonun TEFAS'taki adından çıkarılan türe dayanır; fonun kendi izahnamesi (yönetim ücreti, risk değeri, strateji) her zaman önceliklidir. Kişisel yatırım tavsiyesi değildir.</p>
+      <div class="row" style="justify-content:flex-start;margin-top:12px;flex-wrap:wrap">
+        {% if fc.watched %}<a class="btn ghost sm" href="{{ url_for('fon', code=fc.code) }}">Fon sayfasını aç →</a>
+        {% else %}<form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=fc.code) }}"><button class="btn sm">☆ Takibe al</button></form>{% endif %}
+        <a class="btn ghost sm" href="https://www.kap.org.tr" target="_blank" rel="noopener">KAP ↗</a>
+        <a class="btn ghost sm" href="https://www.spk.gov.tr" target="_blank" rel="noopener">SPK duyuruları ↗</a>
+      </div>
+    </section>
+  {% endfor %}
+  {% if res.verdict %}<div class="verdict">{{ res.verdict }}</div>{% endif %}
+  {% for code, p in res.pulses %}
+    <div class="card" style="margin-top:12px;border-left:4px solid var(--kullanici)">
+      <div class="meta"><span class="chip kullanici">{{ code }} · Görüş nabzı</span><span>Kullanıcılar ne düşünüyor? (resmî bilgi değildir)</span></div>
+      {% with mini=false %}{% include "_pulse.html" %}{% endwith %}
+    </div>
+  {% endfor %}
+  {% set any_src = res.groups.resmi or res.groups.haber or res.groups.kullanici %}
+  {% if any_src or not res.topics %}
+  <div class="grid g3" style="margin-top:16px">
+    {% for st in ['resmi','haber','kullanici'] %}
+      <div>
+        <h3><span class="chip {{ st }}">{{ SOURCE_LABELS[st] }}</span> · {{ res.groups[st]|length }} kayıt</h3>
+        {% for it in res.groups[st] %}
+          <div class="card item {{ st }}" style="padding:12px 14px">
+            <div class="meta">{% if it.is_demo %}<span class="chip demo">Örnek</span>{% endif %}<span>{{ it.source_name }}</span>·<span>{{ it.published_at[:16] }}</span>{% if it.fund_code %}·<b>{{ it.fund_code }}</b>{% endif %}</div>
+            {% if it.title %}<div class="title">{{ it.title }}</div>{% endif %}
+            <div class="body">{{ it.content }}</div>
+            {% if it.url %}<div class="why"><a href="{{ it.url }}" target="_blank" rel="noopener">Kaynağa git ↗</a></div>{% endif %}
+          </div>
+        {% else %}<p class="note">Bu türde eşleşen kaynak yok.</p>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <p class="note">Prototip notu: Bu sürüm kural tabanlı bir kaynak arama motorudur. Üretim sürümünde aynı kaynakların üstüne, yalnızca bu kaynaklara dayanarak yanıt yazan bir dil modeli (RAG) eklenir.</p>
+{% endif %}
+{% endblock %}

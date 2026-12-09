@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} düzenle{% endblock %}
+{% block h1 %}{{ code }} · düzenle{% endblock %}
+{% block sub %}{{ fund.title if fund else '' }}{{ ' · ' ~ bank if bank }}{% endblock %}
+{% block content %}
+<a class="link" href="{{ url_for('fonlarim') }}">← Fonlarım'a dön</a>
+<div class="side" style="margin-top:12px">
+  <section class="card">
+    <form method="post" class="holding" data-kod="{{ code }}">
+      <label>Banka</label>
+      <input name="banka" list="bankalar" value="{{ bank or '' }}" placeholder="ör. Ziraat Bankası">
+      <datalist id="bankalar">{% for b in banks %}<option value="{{ b }}">{% endfor %}</datalist>
+      {% set v = {'adet': (h.units|tl(6)) if h else '', 'maliyet': (h.cost|tl) if h and h.cost else '',
+                  'kz': (h.pl|tl) if h and h.pl is not none else '', 'fiyat': ''} %}
+      {% with mod = 'maliyet_kz', fiyat_ph = ('₺' ~ (lp.price|tl(6)) ~ ' (' ~ lp.date ~ ')') if lp else none %}{% include "_holding_form.html" %}{% endwith %}
+      <div class="row" style="justify-content:flex-start;margin-top:16px">
+        <button class="btn">Kaydet</button>
+        <a class="btn ghost" href="{{ url_for('fonlarim') }}">Vazgeç</a>
+      </div>
+    </form>
+    <form method="post" onsubmit="return confirm('{{ code }} Fonlarım listesinden kaldırılsın mı?')" style="margin-top:18px">
+      <input type="hidden" name="islem" value="kaldir"><button class="btn danger sm">Bu fonu Fonlarım'dan kaldır</button>
+    </form>
+  </section>
+  <section class="card tint-lime">
+    <h3>Nasıl hesaplanıyor?</h3>
+    <p class="note" style="margin:0 0 8px"><b>Güncel değer</b> = adet × güncel birim fiyat</p>
+    <p class="note" style="margin:0 0 8px"><b>Kâr / zarar</b> = güncel değer − ilk alış tutarı</p>
+    <p class="note" style="margin:0 0 8px">Bankan adet göstermiyorsa: <b>adet</b> = (maliyet + kâr/zarar) ÷ güncel fiyat</p>
+    <p class="note" style="margin:0">Yani elindeki herhangi iki bilgiyle (adet, maliyet, kâr/zarar) üçüncüsünü site hesaplar.</p>
+    {% if h %}
+    <hr style="border:0;border-top:1px solid #d6e3bd;margin:14px 0">
+    <div class="mini">Şu an kayıtlı olan</div>
+    <div class="row mini" style="margin-top:6px"><span>Adet</span><b>{{ h.units|tl(4) }}</b></div>
+    <div class="row mini"><span>Birim fiyat</span><b>{{ '₺' ~ h.price|tl(6) if h.price else '—' }}</b></div>
+    <div class="row mini"><span>Güncel değer</span><b>{{ '₺' ~ h.value|tl if h.value is not none else '—' }}</b></div>
+    <div class="row mini"><span>İlk alış tutarı</span><b>{{ '₺' ~ h.cost|tl if h.cost else '—' }}</b></div>
+    <div class="row mini"><span>Kâr / zarar</span><b class="{{ 'up' if (h.pl or 0)>=0 else 'down' }}">{{ '₺' ~ h.pl|tl if h.pl is not none else '—' }}</b></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='form.js') }}"></script>{% endblock %}

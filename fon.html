@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ f.code }}{% endblock %}
+{% block h1 %}{{ f.code }}{% endblock %}
+{% block sub %}{{ f.title }}{% endblock %}
+{% block content %}
+
+<a class="link" href="{{ url_for('fonlar') }}">← Fonlara dön</a>
+{% if liquidation %}<div class="notice" style="margin-top:10px"><b>Bu fon tasfiye sürecinde görünüyor.</b> Alım-satım yapılamıyor olabilir; aşağıdaki gündemde son gelişmeleri ve resmî duyuruları kaynağıyla görebilirsin. Sanal portföyde işlem yapmadan önce bunu dikkate al.</div>{% endif %}
+<section class="card" style="margin-top:10px">
+  <div class="row" style="justify-content:flex-start;margin-bottom:10px;gap:8px"><span class="mini">Etiketle:</span>{% with code=f.code, t=tag_of(f.code), compact=false %}{% include "_tag.html" %}{% endwith %}</div>
+  <div class="row"><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="pill">{{ f.category }}</span>{% if f.is_demo %}<span class="chip demo">Örnek fon</span>{% endif %}<span class="pill" style="background:#f0eafb;color:#65518f">Valör: alım T+{{ f.buy_valor }} · satım T+{{ f.sell_valor }}</span></div>
+    {% if f.tracked %}<form class="inline" method="post" action="{{ url_for('veri_fon_takip', code=f.code) }}"><button class="btn ghost sm">{{ '★ Takipte' if f.watched else '☆ Takip et' }}</button></form>
+    {% else %}<form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=f.code) }}"><button class="btn sm">☆ Takibe al</button></form>{% endif %}</div>
+  <div style="font-size:34px;font-weight:800;letter-spacing:-1px;margin-top:10px">₺{{ lp.price|tl(6) if lp else '—' }}</div>
+  <div class="mini">Pay fiyatı · {{ lp.date if lp else 'fiyat yok' }} · {{ {'tefas':'TEFAS','demo':'örnek fiyat','elle':'elle yüklendi','banka':'banka dökümünden'}.get(lp.source, '') if lp else '' }}</div>
+</section>
+<div class="stats s4">
+  <div class="stat"><span class="k">Günlük</span><span class="v {{ 'up' if (stats.d1 or 0)>=0 else 'down' }}">{{ stats.d1|pct }}</span></div>
+  <div class="stat"><span class="k">1 hafta</span><span class="v {{ 'up' if (stats.w1 or 0)>=0 else 'down' }}">{{ stats.w1|pct }}</span></div>
+  <div class="stat"><span class="k">1 ay</span><span class="v {{ 'up' if (stats.m1 or 0)>=0 else 'down' }}">{{ stats.m1|pct }}</span></div>
+  <div class="stat"><span class="k">{{ series|length }} işlem günü</span><span class="v {{ 'up' if (stats.m3 or 0)>=0 else 'down' }}">{{ stats.m3|pct }}</span></div>
+</div>
+
+<div class="side">
+  <div>
+    <div class="card">
+      <h2>Fiyat (son {{ series|length }} işlem günü){% if lp and lp.source=='demo' %} <span class="chip demo">Örnek fiyat</span>{% endif %}</h2>
+      {% if series|length > 1 %}<svg id="chart" class="chart"></svg>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
+    </div>
+    <div class="card">
+      {% with r = risk_of(f.code), mini = false %}{% include "_risk.html" %}{% endwith %}
+      {% if f.tracked %}<details style="margin-top:10px"><summary class="mini">İzahnamedeki resmî risk değerini gir</summary>
+        <form method="post" action="{{ url_for('fon_risk', code=f.code) }}" class="row" style="justify-content:flex-start;margin-top:8px">
+          <select name="risk" style="width:auto"><option value="">— tahmini kullan —</option>{% for i in range(1,8) %}<option value="{{ i }}" {{ 'selected' if f.risk==i }}>{{ i }}</option>{% endfor %}</select>
+          <button class="btn sm">Kaydet</button><span class="mini">Fonun KAP'taki yatırımcı bilgi formunda yazar.</span>
+        </form></details>{% endif %}
+    </div>
+    <div class="card" style="border-left:4px solid var(--kullanici)">
+      <div class="meta"><span class="chip kullanici">Görüş nabzı</span><span>sosyal medyadan derlenen anonim yorumların genel eğilimi</span>
+        <span style="margin-left:auto">{% for g in [7,30,90] %}<a href="?gun={{ g }}" class="pill" style="{{ 'background:#195a44;color:#fff' if pulse.days==g }}">{{ g }} gün</a> {% endfor %}</span></div>
+      {% with p=pulse, mini=false %}{% include "_pulse.html" %}{% endwith %}
+    </div>
+    <div class="card" style="border-left:4px solid var(--ai)">
+      <div class="meta"><span class="chip ai">Otomatik özet</span><span>Hesaplar koddan gelir, dil modeli kullanılmaz</span></div>
+      {{ summary }}
+    </div>
+    <h2 style="margin-top:22px">Bu fonun gündemi</h2>
+    {% for it in items %}{% include "_item.html" %}{% else %}<div class="card empty">Bu fon için kayıt yok.</div>{% endfor %}
+  </div>
+  <div>
+    <div class="card">
+      <h2>Sanal olarak dene</h2>
+      <p class="note">Sanal bakiye: <b>{{ cash|tl }} TL</b></p>
+      {% if holding %}<p class="note">Elindeki: <b>{{ holding.units|tl(4) }}</b> pay · {{ holding.value|tl }} TL</p>{% endif %}
+      {% if f.tracked %}<a class="btn" href="{{ url_for('portfoy', fon=f.code) }}">Sanal emir ver →</a>
+      {% else %}<p class="note" style="margin:0 0 10px">Bu fonu sanal olarak denemek için önce takibe al.</p>
+      <form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=f.code) }}"><button class="btn">☆ Takibe al ve dene</button></form>{% endif %}
+      <p class="note" style="margin-top:10px">Gerçek para kullanılmaz. Emir, fonun valör kuralına göre gerçekleşir.</p>
+    </div>
+    <div class="card">
+      <h3>Bu fon hakkında soru sor</h3>
+      <form action="{{ url_for('ai') }}" method="get">
+        <input name="soru" value="{{ f.code }} " placeholder="Örn: {{ f.code }} düşecek diyorlar">
+        <button class="btn sm" style="margin-top:8px">MERCEK AI'ya sor</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const S = {{ series|tojson }};
+(function(){
+  const svg = document.getElementById('chart'); if(!svg || S.length<2) return;
+  const W = svg.clientWidth, H = svg.clientHeight, P = {l:58,r:12,t:12,b:26};
+  const xs = S.map((_,i)=>P.l + i*(W-P.l-P.r)/(S.length-1));
+  const vals = S.map(d=>d.price), mn = Math.min(...vals), mx = Math.max(...vals), pad=(mx-mn)*0.08||mx*0.01;
+  const y = v => P.t + (1-(v-(mn-pad))/((mx+pad)-(mn-pad)))*(H-P.t-P.b);
+  const up = vals[vals.length-1] >= vals[0], col = up ? '#11845b' : '#c0392b';
+  let g = '';
+  for(let i=0;i<=4;i++){ const v = (mn-pad) + i*((mx+pad)-(mn-pad))/4, yy=y(v);
+    g += `<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="#eef1f4"/>`+
+         `<text x="${P.l-6}" y="${yy+4}" font-size="11" text-anchor="end" fill="#8a96a3">${v.toFixed(v<10?4:2)}</text>`; }
+  [0, Math.floor(S.length/2), S.length-1].forEach(i=>{ g += `<text x="${xs[i]}" y="${H-6}" font-size="11" text-anchor="middle" fill="#8a96a3">${S[i].date.slice(5).split('-').reverse().join('.')}</text>`; });
+  const path = S.map((d,i)=>(i?'L':'M')+xs[i].toFixed(1)+','+y(d.price).toFixed(1)).join('');
+  const area = path + `L${xs[xs.length-1]},${H-P.b}L${xs[0]},${H-P.b}Z`;
+  g += `<path d="${area}" fill="${col}" opacity=".08"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  g += `<line id="hl" y1="${P.t}" y2="${H-P.b}" stroke="#9aa5b1" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="4" fill="${col}" visibility="hidden"/><text id="ht" font-size="12" font-weight="600" fill="#14202e"></text>`;
+  svg.innerHTML = g;
+  svg.addEventListener('mousemove', e=>{ const r=svg.getBoundingClientRect(), mx_=e.clientX-r.left;
+    let i = Math.round((mx_-P.l)/((W-P.l-P.r)/(S.length-1))); i=Math.max(0,Math.min(S.length-1,i));
+    const hl=svg.querySelector('#hl'), hc=svg.querySelector('#hc'), ht=svg.querySelector('#ht');
+    hl.setAttribute('x1',xs[i]); hl.setAttribute('x2',xs[i]); hl.setAttribute('visibility','visible');
+    hc.setAttribute('cx',xs[i]); hc.setAttribute('cy',y(S[i].price)); hc.setAttribute('visibility','visible');
+    ht.textContent = S[i].date.split('-').reverse().join('.') + '  ' + S[i].price.toFixed(4);
+    ht.setAttribute('x', Math.min(xs[i]+8, W-150)); ht.setAttribute('y', P.t+12); });
+})();
+</script>
+{% endblock %}

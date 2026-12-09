@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Profil{% endblock %}
+{% block h1 %}Profilim{% endblock %}
+{% block sub %}Adını değiştir, kullanım özetini gör.{% endblock %}
+{% block content %}
+<div class="side">
+  <section class="card">
+    <div style="display:flex;gap:16px;align-items:center">
+      <span class="userchip" style="padding:0;border:0"><span class="av" style="width:64px;height:64px;font-size:24px">{{ user_initials }}</span></span>
+      <div><h2 style="margin:0">{{ ad }}</h2><div class="mini">Yerel kullanıcı · şifre gerekmez</div></div>
+    </div>
+    <form method="post" style="margin-top:16px">
+      <label>Adın</label>
+      <div class="searchbar"><input name="ad" value="{{ ad }}" maxlength="40" required><button class="btn">Kaydet</button></div>
+    </form>
+    <div class="stats s4" style="margin-top:18px">
+      <div class="stat"><span class="k">Takip ettiğin fon</span><span class="v">{{ stats.takip }}</span></div>
+      <div class="stat"><span class="k">Bankadaki fon kaydı</span><span class="v">{{ stats.banka_fon }}</span></div>
+      <div class="stat"><span class="k">Sanal emir</span><span class="v">{{ stats.emir }}</span></div>
+      <div class="stat"><span class="k">Eklediğin yorum</span><span class="v">{{ stats.yorum }}</span></div>
+    </div>
+  </section>
+  <div>
+  <section class="card">
+    <h3>Renk etiketlerinin anlamı</h3>
+    <form method="post">
+      {% for k, v in TAGS.items() %}<div class="row" style="gap:10px;margin-bottom:8px"><span class="tdot" style="background:{{ v.hex }};opacity:1;width:16px;height:16px;flex-shrink:0"></span><input name="etiket_{{ k }}" value="{{ v.ad }}" maxlength="30"></div>{% endfor %}
+      <button class="btn sm">Kaydet</button>
+    </form>
+    <p class="mini" style="margin-bottom:0">Fonlara fon sayfasından ya da Fonları keşfet'teki kutulardan ☆ yıldız ve renk verebilirsin. Yıldızlılar her listenin en üstünde durur.</p>
+  </section>
+  <section class="card tint-lav">
+    <h3>Neden şifre yok?</h3>
+    <p class="note" style="margin:0">MERCEK bu prototipte yalnızca senin bilgisayarında çalışıyor ve verilerin dışarı çıkmıyor. Üretim sürümünde üyelik, şifre ve iki adımlı doğrulama olacak; kişisel finans verisi için bu zorunlu.</p>
+  </section>
+  </div>
+</div>
+{% endblock %}

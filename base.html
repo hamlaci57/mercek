@@ -1,0 +1,62 @@
+{%- set ICONS = {
+  'home': '<path d="M3 10 12 3l9 7v10H5V10M10 20v-7h4v7"/>',
+  'search': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+  'bank': '<path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  'wallet': '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M21 10h-6a3 3 0 0 0 0 6h6"/>',
+  'news': '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  'ai': '<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>',
+  'data': '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+} -%}
+{%- macro icon(k) -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONS[k]|safe }}</svg>{%- endmacro -%}
+{%- set MAIN = [('anasayfa','Ana sayfa','home'), ('fonlar','Fonları keşfet','search'), ('fonlarim','Fonlarım (banka)','bank'),
+                ('portfoy','Sanal portföy','wallet'), ('gundem','Gündem','news'), ('ai','Mercek AI','ai')] -%}
+{%- set ACTIVE = {'fon':'fonlar', 'fonlarim_onizle':'fonlarim'}.get(nav, nav) -%}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}MERCEK{% endblock %} · mercek</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('anasayfa') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="">mercek<span class="dotc">.</span></a>
+    <div class="tagline">Para sanal. Piyasa gerçek.<br>Deneyim senin.</div>
+    <nav class="nav">
+      {% for ep, label, ic in MAIN if not (guest and ep == 'fonlarim') %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ label }}</a>{% endfor %}
+      <div class="sep"></div>
+{% if not guest %}      <a href="{{ url_for('veri') }}" class="{{ 'on' if ACTIVE=='veri' }}">{{ icon('data') }}Veri yönetimi</a>{% endif %}
+      <a href="{{ url_for('hakkinda') }}" class="{{ 'on' if ACTIVE=='hakkinda' }}">{{ icon('info') }}Hakkında</a>
+    </nav>
+    <div class="sidefoot"><b>✳ Kendi hızında keşfet.</b><br>Gerçek para kullanmadan, gerçek piyasalardan öğren.</div>
+  </aside>
+  <main class="main">
+    <div class="mobilebrand"><a class="brand" href="{{ url_for('anasayfa') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="">mercek<span class="dotc">.</span></a></div>
+    <header class="top">
+      <div><h1>{% block h1 %}{% endblock %}</h1><div class="sub">{% block sub %}{% endblock %}</div></div>
+      <div class="topright">
+        <div class="status" title="Fiyat verisinin durumu"><span class="d {{ 'ok' if data_status.real }}"></span>{{ 'Güncelleniyor…' if auto_running else data_status.text }}
+          {% if not guest %}<form class="inline" method="post" action="{{ url_for('guncelle') }}"><button class="refresh" title="Fiyatları ve haberleri şimdi güncelle">↻</button></form>{% endif %}</div>
+        {% if guest %}<span class="userchip"><span class="av">M</span><span class="nm">Misafir</span></span>
+        {% elif user_name %}<a class="userchip" href="{{ url_for('profil') }}" title="Profil"><span class="av">{{ user_initials }}</span><span class="nm">{{ user_name }}</span></a>{% endif %}
+      </div>
+    </header>
+    {% if guest and demo %}<div class="guestbar">👀 <b>MERCEK demo sürümü.</b> Fonları inceleyebilir, gündemi okuyabilir ve Mercek AI'ya soru sorabilirsin. Banka yükleme ve değişiklik bu sürümde kapalı. Yatırım tavsiyesi değildir.</div>
+    {% elif guest %}<div class="guestbar">👀 <b>Misafir görünümü.</b> Fonları inceleyebilir, gündemi okuyabilir ve Mercek AI'ya soru sorabilirsin. Banka bilgileri gizli, değişiklik yapılamaz.</div>{% endif %}
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+    <div class="foot">MERCEK prototipi · Sanal portföyde para ve işlemler sanaldır; fiyatlar TEFAS kaynaklıdır. Yatırım tavsiyesi değildir.</div>
+  </main>
+</div>
+<nav class="mobilebar">
+  {% for ep, label, ic in MAIN if ep != 'gundem' and not (guest and ep == 'fonlarim') %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ {'anasayfa':'Ana sayfa','fonlar':'Keşfet','fonlarim':'Fonlarım','portfoy':'Sanal','ai':'AI'}[ep] }}</a>{% endfor %}
+</nav>
+{% block scripts %}{% endblock %}
+</body>
+</html>

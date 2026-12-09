@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Gündem{% endblock %}
+{% block h1 %}Piyasa gündemi{% endblock %}
+{% block sub %}Takip ettiğin fonlarla ilgili gelişmeler. Her kartta kaynak türü, tarih ve fonla bağlantı yazılı.{% endblock %}
+{% block content %}
+<div class="side">
+  <div>
+    <div class="filters">
+      <a href="{{ url_for('gundem', fon=fon, sira=sira) }}" class="{{ 'on' if not tur }}">Tümü</a>
+      {% for k in ['resmi','haber','kullanici','ai'] %}
+        <a href="{{ url_for('gundem', tur=k, fon=fon, sira=sira) }}" class="{{ 'on' if tur==k }}">{{ SOURCE_LABELS[k] }} ({{ counts.get(k,0) }})</a>
+      {% endfor %}
+    </div>
+    <div class="row" style="margin:-6px 0 14px;justify-content:flex-start;gap:8px;flex-wrap:wrap">
+      <form class="inline" method="post" action="{{ url_for('haberler_guncelle') }}"><button class="btn sm" onclick="this.textContent='Haberler alınıyor…'">↻ Haberleri güncelle</button></form>
+      <span class="mini">Son: {{ haber_son or 'henüz yok' }} · Kaynaklar: AA, Bloomberg HT, Habertürk, Dünya (RSS) ·</span>
+      <span class="mini">Sırala:</span>
+      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='yeni') }}" style="{{ 'background:#195a44;color:#fff' if sira!='eski' }}">Yeniden eskiye</a>
+      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='eski') }}" style="{{ 'background:#195a44;color:#fff' if sira=='eski' }}">Eskiden yeniye</a>
+    </div>
+    {% if fon %}<p class="note">Filtre: <b>{{ fon }}</b> · <a href="{{ url_for('gundem', tur=tur) }}">kaldır</a></p>{% endif %}
+    {% for it in items %}{% include "_item.html" %}{% else %}
+      <div class="card empty">Bu filtreyle kayıt yok. <a href="{{ url_for('veri') }}">Veri Yönetimi</a> sayfasından yorum ve kayıt ekleyebilirsin.</div>
+    {% endfor %}
+  </div>
+  <div>
+    <div class="card">
+      <h2>Takip listem</h2>
+      {% for f in funds %}
+        <div class="row" style="padding:10px 0 0">
+          <div style="min-width:0"><a href="{{ url_for('fon', code=f.code) }}"><b>{{ f.code }}</b></a>{% if f.is_demo %} <span class="chip demo">Örnek</span>{% endif %}<div class="mini" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px">{{ f.title }}</div></div>
+          <div style="text-align:right">
+            <div>{{ f.price|tl(4) if f.price else '-' }}</div>
+            {% if f.change is not none %}<div class="{{ 'up' if f.change>=0 else 'down' }}" style="font-size:12.5px">{{ f.change|pct }}</div>{% endif %}
+          </div>
+        </div>
+        <div style="padding-bottom:8px;border-bottom:1px solid var(--line)">{% with p=f.pulse, mini=true %}{% include "_pulse.html" %}{% endwith %}</div>
+      {% else %}<p class="note">Henüz fon yok. <a href="{{ url_for('veri') }}">Fon ekle</a></p>{% endfor %}
+    </div>
+    <div class="card">
+      <h3>Etiketler ne demek?</h3>
+      <p class="note"><span class="chip resmi">Resmî</span> KAP veya fon şirketinin açıklaması.</p>
+      <p class="note"><span class="chip haber">Haber</span> Haber kaynağı; yorum içerebilir.</p>
+      <p class="note"><span class="chip kullanici">Kullanıcı</span> Sosyal medyadan elle derlenmiş, anonim ve doğrulanmamış görüş.</p>
+      <p class="note"><span class="dot olumlu"></span>olumlu <span class="dot notr"></span>nötr <span class="dot olumsuz"></span>olumsuz: fon başına görüş nabzı (son 30 gün)</p>
+      <p class="note"><span class="chip ai">YZ özeti</span> Otomatik üretilmiş özet.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

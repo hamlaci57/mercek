@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Sanal Portföy{% endblock %}
+{% block h1 %}Sanal portföy{% endblock %}
+{% block sub %}Gerçek fiyatlar, gerçek valör kuralları, sanal para.{% endblock %}
+{% block content %}
+<section class="hero compact">
+  <div><span class="pill">SANAL VARLIKLARIN</span><h2>₺{{ s.total|tl }}</h2><p>Başlangıç: 100.000 TL · Gerçek para değildir · Sıralama, ödül ya da seri yok: amaç öğrenmek.</p></div>
+</section>
+<div class="stats s4">
+  <div class="stat"><span class="k">Kullanılabilir nakit</span><span class="v">₺{{ s.cash|tl }}</span></div>
+  <div class="stat" title="Sanal olarak aldığın fonların bugünkü değeri"><span class="k">Aldığın fonların değeri</span><span class="v">₺{{ s.invested_value|tl }}</span></div>
+  <div class="stat"><span class="k">Valör bekleyen alım</span><span class="v">₺{{ s.pending_buy|tl }}</span></div>
+  <div class="stat"><span class="k">Sanal getiri</span><span class="v {{ 'up' if s.pl>=0 else 'down' }}">{{ s.pl_pct|pct }}</span></div>
+</div>
+
+<div class="side">
+  <div>
+    <div class="card">
+      <h2>Pozisyonlar</h2>
+      {% if s.holdings %}
+      <table>
+        <tr><th>Fon</th><th>Kategori</th><th class="n">Pay</th><th class="n">Fiyat</th><th class="n">Değer (TL)</th><th class="n">Getiri</th></tr>
+        {% for h in s.holdings %}
+        <tr><td><a href="{{ url_for('fon', code=h.code) }}"><b>{{ h.code }}</b></a></td><td>{{ h.category }}</td>
+          <td class="n">{{ h.units|tl(2) }}</td><td class="n">{{ h.price|tl(4) }}<br><span class="note">{{ h.price_date }}</span></td>
+          <td class="n">{{ h.value|tl }}</td><td class="n {{ 'up' if h.pl>=0 else 'down' }}">{{ h.pl|tl }}<br>{{ h.pl_pct|pct }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">Henüz gerçekleşmiş pozisyon yok.</p>{% endif %}
+    </div>
+
+    {% if summary %}
+    <div class="card" style="border-left:4px solid var(--ai)">
+      <h2>Öğrenme özeti</h2>
+      <ul>{% for i in summary.insights %}<li>{{ i }}</li>{% endfor %}</ul>
+      <div class="grid g2">
+        <div>
+          <h3>Kararlarında baktığın kaynaklar ({{ summary.n }} karar)</h3>
+          {% for k in ['resmi','haber','kullanici','ai'] %}
+            {% set v = summary.basis.get(k,0) %}
+            <div style="font-size:13px;margin-top:6px"><span class="chip {{ k }}">{{ SOURCE_LABELS[k] }}</span> {{ v }}</div>
+            <div class="bar"><i style="width:{{ (v / summary.n * 100)|round }}%"></i></div>
+          {% endfor %}
+        </div>
+        <div>
+          <h3>Kategori dağılımı</h3>
+          {% for c, p in summary.cats %}
+            <div style="font-size:13px;margin-top:6px">{{ c }} · %{{ p|round|int }}</div>
+            <div class="bar"><i style="width:{{ p }}%"></i></div>
+          {% else %}<p class="note">Gerçekleşmiş pozisyon yok.</p>{% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Emir geçmişi ve karar notları</h2>
+      {% if orders %}
+      <table>
+        <tr><th>Tarih</th><th>Fon</th><th>Yön</th><th class="n">Tutar / Pay</th><th>Durum</th><th>Karar notu ve kaynaklar</th><th></th></tr>
+        {% for o in orders %}
+        <tr>
+          <td>{{ o.order_date }}<br><span class="note">gerç.: {{ o.exec_date }}</span></td>
+          <td><b>{{ o.fund_code }}</b></td><td>{{ o.side }}</td>
+          <td class="n">{% if o.side=='AL' %}{{ o.amount|tl }} TL{% else %}{{ o.amount|tl(4) }} pay{% endif %}
+            {% if o.exec_price %}<br><span class="note">@ {{ o.exec_price|tl(4) }}</span>{% endif %}</td>
+          <td><span class="status-pill {{ o.status }}">{{ {'BEKLIYOR':'Valör bekliyor','GERCEKLESTI':'Gerçekleşti','IPTAL':'İptal'}[o.status] }}</span></td>
+          <td style="max-width:280px">{{ o.note }}<br>
+            {% for k in (o.sources or '').split(',') if k %}<span class="chip {{ k }}" style="margin-top:4px">{{ SOURCE_LABELS.get(k,k) }}</span> {% endfor %}</td>
+          <td>{% if o.status=='BEKLIYOR' %}<form class="inline" method="post" action="{{ url_for('emir_iptal', oid=o.id) }}"><button class="btn danger sm">İptal</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">Henüz emir yok.</p>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Sanal emir ver</h2>
+      <form method="post" action="{{ url_for('emir') }}">
+        <label>Fon</label>
+        <select name="fon" id="fonsec" required>
+          {% for f in funds %}<option value="{{ f.code }}" data-bv="{{ f.buy_valor }}" data-sv="{{ f.sell_valor }}" {{ 'selected' if f.code==pre }}>{{ f.code }} · {{ f.title }}</option>{% endfor %}
+        </select>
+        <label>Yön</label>
+        <select name="yon" id="yon"><option value="AL">AL (TL tutarı gir)</option><option value="SAT">SAT (pay adedi gir)</option></select>
+        <label id="tutarlbl">Tutar (TL)</label>
+        <input name="tutar" type="number" step="any" min="0" required placeholder="20000">
+        <p class="note" id="valorinfo"></p>
+        <label>Karar notu (zorunlu)</label>
+        <textarea name="not" required placeholder="Bu kararı neden veriyorum?"></textarea>
+        <label>Bu kararda hangi kaynaklara baktım?</label>
+        <div class="checks">
+          {% for k in ['resmi','haber','kullanici','ai'] %}<label><input type="checkbox" name="kaynak" value="{{ k }}"> {{ SOURCE_LABELS[k] }}</label>{% endfor %}
+        </div>
+        <button class="btn" style="margin-top:14px;width:100%">Sanal emri gönder</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>Demo araçları</h3>
+      {% if has_demo %}
+      <form method="post" action="{{ url_for('veri_demo', islem='gun') }}"><button class="btn ghost sm">Simülasyon: 1 iş günü ilerlet</button></form>
+      <p class="note">Yalnızca ÖRNEK fonlar için yeni günün fiyatını üretir; böylece sunumda valör bekleyen emrin gerçekleştiğini gösterebilirsin. Gerçek fonlarda emirler TEFAS'ta yeni fiyat açıklanınca gerçekleşir.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('portfoy_sifirla') }}" onsubmit="return confirm('Tüm sanal emirler silinsin mi?')"><button class="btn danger sm">Portföyü sıfırla</button></form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function upd(){ const o=document.querySelector('#fonsec option:checked'); const y=document.getElementById('yon').value;
+  if(!o) return; const v = y==='AL'? o.dataset.bv : o.dataset.sv;
+  document.getElementById('tutarlbl').textContent = y==='AL' ? 'Tutar (TL)' : 'Pay adedi';
+  document.getElementById('valorinfo').textContent = `Valör T+${v}: emir ${v==0?'bugün':v+' iş günü sonra'} açıklanan ilk fiyattan gerçekleşir.`; }
+document.getElementById('fonsec').onchange=upd; document.getElementById('yon').onchange=upd; upd();
+</script>
+{% endblock %}

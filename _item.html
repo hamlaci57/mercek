@@ -1,0 +1,22 @@
+<div class="card item {{ it.source_type }}">
+  <div class="meta">
+    <span class="chip {{ it.source_type }}">{{ SOURCE_LABELS[it.source_type] }}</span>
+    {% if it.is_demo %}<span class="chip demo">Örnek</span>{% endif %}
+    <span>{{ it.source_name or '' }}</span><span>·</span>
+    <span>{{ it.published_at[:16] if it.published_at else 'tarih yok' }}</span>
+    {% if it.fund_code %}<span>·</span><a href="{{ url_for('fon', code=it.fund_code) }}"><b>{{ it.fund_code }}</b></a>{% endif %}
+    <span class="chip lvl">{{ LEVEL_LABELS.get(it.link_level, '') }}</span>
+  </div>
+  {% if it.title %}<div class="title">{{ it.title }}</div>{% endif %}
+  <div class="body">{{ it.content }}</div>
+  {% if it.source_type == 'kullanici' %}
+    <div class="warnline">Anonim kullanıcı görüşü, doğrulanmamıştır.{% if it.likes is not none %} · {{ it.likes }} beğeni · {{ it.retweets }} RT{% endif %}
+      · Eğilim: <span class="chip s-{{ it.sentiment or 'notr' }}">{{ SENT_LABELS.get(it.sentiment or 'notr') }}</span>
+      <form class="relabel" method="post" action="{{ url_for('kayit_egilim', iid=it.id) }}">
+        <select name="egilim" onchange="this.form.submit()" title="Eğilim yanlışsa düzelt">
+          <option value="">düzelt…</option>{% for k,v in SENT_LABELS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select></form>
+    </div>
+  {% endif %}
+  <div class="why">{{ it.why }}{% if it.url %} · <a href="{{ it.url }}" target="_blank" rel="noopener">Kaynağa git ↗</a>{% endif %}</div>
+</div>

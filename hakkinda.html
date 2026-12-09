@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Hakkında{% endblock %}
+{% block h1 %}MERCEK hakkında{% endblock %}
+{% block sub %}Fon yatırımcısı için kaynaklı gündem ve gerçek fiyatlı sanal öğrenme platformu · Prototip{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>Veri nereden geliyor, nerede işleniyor, kullanıcıya nasıl ulaşıyor?</h2>
+  <svg viewBox="0 0 900 250" style="width:100%;height:auto;font-family:inherit">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5f6b7a"/></marker></defs>
+    <g font-size="13">
+      <text x="20" y="20" font-weight="700" fill="#5f6b7a">KAYNAKLAR</text>
+      <rect x="20" y="32" width="190" height="40" rx="8" fill="#dcefe4"/><text x="115" y="57" text-anchor="middle">TEFAS fon fiyatları</text>
+      <rect x="20" y="82" width="190" height="40" rx="8" fill="#fff0cc"/><text x="115" y="102" text-anchor="middle">Sosyal medya yorumları</text><text x="115" y="117" text-anchor="middle" font-size="11">elle derleme · anonim</text>
+      <rect x="20" y="132" width="190" height="40" rx="8" fill="#dcefe4"/><text x="115" y="152" text-anchor="middle">Haberler (RSS) · KAP (elle)</text>
+      <rect x="20" y="182" width="190" height="40" rx="8" fill="#f0eafb"/><text x="115" y="207" text-anchor="middle">Kullanıcı: banka PDF'i, emir, not</text>
+      <text x="300" y="20" font-weight="700" fill="#5f6b7a">İŞLEME</text>
+      <rect x="270" y="62" width="200" height="120" rx="10" fill="#e9f1da"/>
+      <text x="370" y="92" text-anchor="middle" font-weight="700">Veri işleme</text>
+      <text x="370" y="114" text-anchor="middle" font-size="12">tarih damgası · kaynak türü</text>
+      <text x="370" y="132" text-anchor="middle" font-size="12">fon koduyla eşleştirme</text>
+      <text x="370" y="150" text-anchor="middle" font-size="12">mükerrer temizleme</text>
+      <rect x="520" y="32" width="170" height="40" rx="8" fill="#fff" stroke="#cfd6de"/><text x="605" y="57" text-anchor="middle">SQLite veri tabanı</text>
+      <rect x="520" y="92" width="170" height="40" rx="8" fill="#fff" stroke="#cfd6de"/><text x="605" y="117" text-anchor="middle">Hesaplama motoru</text>
+      <rect x="520" y="152" width="170" height="40" rx="8" fill="#ece4fb"/><text x="605" y="177" text-anchor="middle">MERCEK AI (kaynaklı)</text>
+      <text x="745" y="20" font-weight="700" fill="#5f6b7a">KULLANICI</text>
+      <rect x="735" y="62" width="145" height="120" rx="10" fill="#20543f"/>
+      <text x="807" y="105" text-anchor="middle" fill="#fff" font-weight="700">Web uygulaması</text>
+      <text x="807" y="127" text-anchor="middle" fill="#d9ef91" font-size="12">Gündem · Fon · AI</text>
+      <text x="807" y="145" text-anchor="middle" fill="#d9ef91" font-size="12">Sanal portföy</text>
+    </g>
+    <g stroke="#5f6b7a" stroke-width="1.5" fill="none" marker-end="url(#a)">
+      <path d="M210,52 L268,95"/><path d="M210,102 L268,112"/><path d="M210,152 L268,130"/><path d="M210,202 L268,160"/>
+      <path d="M470,100 L518,55"/><path d="M470,122 L518,112"/><path d="M470,145 L518,170"/>
+      <path d="M690,52 L733,90"/><path d="M690,112 L733,118"/><path d="M690,172 L733,150"/>
+    </g>
+  </svg>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h2>İlkeler</h2>
+    <ul>
+      <li>Tarihsiz ve kaynaksız hiçbir bilgi gösterilmez; her kartın kaynak türü etiketi vardır.</li>
+      <li>Sosyal medya içerikleri her zaman "Kullanıcı görüşü (doğrulanmamış)" olarak ayrılır ve anonim tutulur: kullanıcı adı, profil ve link kaydedilmez (KVKK veri minimizasyonu).</li>
+      <li>Görüşler tek tek kişiler olarak değil, fon bazında toplu eğilim (görüş nabzı) olarak sunulur.</li>
+      <li>MERCEK AI tahmin yapmaz, al/sat önerisi vermez; kaynak bulamazsa bunu söyler.</li>
+      <li>Hesaplar (getiri, valör) dil modelinde değil, test edilebilir kodda yapılır.</li>
+      <li>Sanal portföyde sıralama tablosu, ödül ve seri mekaniği bilinçli olarak yoktur.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Prototipin sınırları</h2>
+    <ul>
+      <li>TEFAS uç noktaları belgelenmiş ticari API değildir; site değişirse veri çekme bozulabilir.</li>
+      <li>Sosyal medya yorumları prototipte elle derlenir; platformların izinsiz otomatik veri çekmeyi yasaklaması nedeniyle scraping kullanılmamıştır. Ürün aşamasında resmî X API'si (kullandıkça öde) kullanılacaktır.</li>
+      <li>Haberler ekonomi sitelerinin herkese açık RSS akışlarından (başlık, kısa özet, link) alınır; haberin tamamı kopyalanmaz. Ticari kullanımda haber sitelerinden lisans gerekir. KAP bildirimleri bu prototipte elle/CSV ile eklenir.</li>
+      <li>Görüş nabzı kelime listesine dayalı, kural tabanlı bir duygu analizidir; ironi ve bağlamı kaçırabilir. Sosyal medyada yazanlar tüm yatırımcıları temsil etmez; elle derlenen örneklem küçüktür.</li>
+      <li>MERCEK AI bu sürümde kural tabanlı kaynak aramasıdır; dil modeli entegrasyonu Faz 1 geliştirme kapsamındadır.</li>
+      <li>Banka PDF'i yalnızca bellekte okunur ve kaydedilmez; her bankanın PDF düzeni farklı olduğundan okunan satırlar önizlemede kullanıcı onayıyla kaydedilir. Üretim sürümünde açık bankacılık (yetkili API) entegrasyonu hedeflenir.</li>
+      <li>Tek kullanıcılı yerel prototiptir; üyelik ve şifreleme üretim sürümündedir.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

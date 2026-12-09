@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Fonları keşfet{% endblock %}
+{% block h1 %}Fonları keşfet{% endblock %}
+{% block sub %}Gerçek fon kodları ve fiyatları. Takip listeni sen oluştur.{% endblock %}
+{% block content %}
+<section class="card tint-lav">
+  <h3>Merak ettiğin fonu bul.</h3>
+  {% if n_list %}
+  <form class="searchbar" method="get" action="{{ url_for('fonlar') }}">
+    <input name="ara" value="{{ ara }}" placeholder="Fon adı ya da kodu ara… (ör. para piyasası, altın, teknoloji)" autofocus>
+    <button class="btn">Ara</button>
+  </form>
+  <div class="mini" style="margin:8px 0 0">TEFAS'taki {{ n_list }} fon içinde arıyorsun · liste tarihi {{ list_updated }} ·
+    <form class="inline" method="post" action="{{ url_for('veri_tefas_liste') }}"><input type="hidden" name="ara" value="{{ ara }}"><input type="hidden" name="geri" value="fonlar"><button class="link" style="font-size:11.5px">listeyi yenile</button></form></div>
+  {% else %}
+  <p class="sub" style="margin:0 0 12px">Aramaya başlamak için TEFAS'taki fonların listesini bir kez indir (birkaç saniye sürer).</p>
+  <form class="inline" method="post" action="{{ url_for('veri_tefas_liste') }}"><input type="hidden" name="geri" value="fonlar"><button class="btn" onclick="this.textContent='İndiriliyor…'">TEFAS fon listesini indir</button></form>
+  <form class="inline" method="post" action="{{ url_for('veri_tefas_test') }}"><button class="btn ghost">Bağlantıyı test et</button></form>
+  {% endif %}
+</section>
+
+{% if ara %}
+<section class="card">
+  <div class="cardhead"><h3>"{{ ara }}" için sonuçlar</h3><span class="mini">{{ results|length }} fon</span></div>
+  {% for r in results %}{% set g = sym(r.category) %}
+    <div class="frow" style="grid-template-columns:40px minmax(0,1fr) auto">
+      <span class="symbol {{ g[1] }}">{{ g[0] }}</span>
+      <a href="{{ url_for('fon', code=r.code) }}" style="color:inherit"><b>{{ r.code }}</b> <span class="mini">· {{ 'Emeklilik' if r.kind=='EMK' else r.category }}</span><span class="nm" style="white-space:normal">{{ r.title }}</span></a>
+      <span style="white-space:nowrap"><a class="btn ghost sm" href="{{ url_for('fon', code=r.code) }}" onclick="this.textContent='Açılıyor…'">İncele →</a>
+        {% if r.added %}<span class="chip resmi">★ Takipte</span>{% else %}
+        <form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=r.code) }}"><button class="btn sm" onclick="this.textContent='Ekleniyor…'">☆ Takibe al</button></form>{% endif %}</span>
+    </div>
+  {% else %}<div class="empty">Bu aramaya uygun fon bulunamadı. Farklı bir kelime dene.</div>{% endfor %}
+</section>
+{% endif %}
+
+<div class="cardhead" style="margin:22px 0 12px;flex-wrap:wrap;gap:10px">
+  <h2 style="margin:0">Takip listem <span class="mini" style="font-weight:400">· {{ watched|length }} fon</span></h2>
+  <div class="filters" style="margin:0">
+    <a href="{{ url_for('fonlar', kategori=kat) }}" class="{{ 'on' if not renk }}">Tümü</a>
+    <a href="{{ url_for('fonlar', kategori=kat, renk='yildiz') }}" class="{{ 'on' if renk=='yildiz' }}">★ Yıldızlı</a>
+    {% for k, v in TAGS.items() %}<a href="{{ url_for('fonlar', kategori=kat, renk=k) }}" class="{{ 'on' if renk==k }}"><span class="tdot" style="background:{{ v.hex }};opacity:1;width:10px;height:10px;border:0"></span> {{ v.ad }}</a>{% endfor %}
+  </div>
+  {% if cats|length > 1 %}
+  <form method="get" action="{{ url_for('fonlar') }}"><input type="hidden" name="renk" value="{{ renk }}"><select name="kategori" onchange="this.form.submit()" style="width:auto">
+    <option value="">Tüm kategoriler</option>{% for c in cats %}<option {{ 'selected' if c==kat }}>{{ c }}</option>{% endfor %}</select></form>
+  {% endif %}
+</div>
+<div class="tiles">
+  {% for f in watched %}{% set g = sym(f.category) %}
+  <div class="tile {{ 'c-' ~ f.color if f.color }}">
+    <div class="row"><span class="symbol {{ g[1] }}">{{ g[0] }}</span>
+      <span>{% if f.is_demo %}<span class="chip demo">Örnek</span>{% endif %}{% with code=f.code, t={'star': f.star, 'color': f.color}, compact=true %}{% include "_tag.html" %}{% endwith %}</span></div>
+    <a class="nmlink" href="{{ url_for('fon', code=f.code) }}"><b>{{ f.code }} <span class="mini">· {{ f.category }}</span></b>
+    <div class="nm">{{ f.title }}</div></a>
+    <div class="price">₺{{ f.price|tl(6) if f.price else '—' }}</div>
+    <div class="row"><span class="{{ 'up' if (f.change or 0)>=0 else 'down' }}">{{ f.change|pct }} <span class="mini">günlük</span></span><span class="mini">{{ f.price_date or 'fiyat yok' }}</span></div>
+    {% with r = risk_of(f.code), mini = true %}<div class="row"><span class="mini">Risk</span>{% include "_risk.html" %}</div>{% endwith %}
+    {% if f.pulse.n %}{% with p=f.pulse, mini=true %}{% include "_pulse.html" %}{% endwith %}{% endif %}
+    <a class="btn ghost sm" href="{{ url_for('fon', code=f.code) }}">Fonu incele →</a>
+  </div>
+  {% else %}
+  <div class="empty" style="grid-column:1/-1"><i>☆</i>{% if renk %}Bu etikette fon yok. Fon kutularındaki ☆ ve renkli noktalarla etiket verebilirsin.{% else %}Takip listen boş.{% endif %} Yukarıdan bir fon arayıp takibe al ya da <a href="{{ url_for('fonlarim') }}">banka PDF'ini yükle</a>.</div>
+  {% endfor %}
+</div>
+{% endblock %}
