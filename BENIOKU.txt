@@ -1,0 +1,183 @@
+MERCEK - Prototip Web Sitesi
+=============================
+
+Fon yatırımcısı için kaynaklı gündem + gerçek fiyatlı sanal portföy.
+Bilgisayarında çalışır, tarayıcıda http://127.0.0.1:5000 adresinde açılır.
+Hiçbir ücretli hizmet, API anahtarı ya da sosyal medya hesabı gerekmez.
+
+
+1) KURMAN GEREKEN TEK ŞEY: PYTHON
+---------------------------------
+- https://www.python.org/downloads/ adresinden Python 3.11 veya üstünü indir.
+- Windows'ta kurulumun İLK ekranında "Add python.exe to PATH" kutusunu İŞARETLE.
+- Flask gibi diğer paketleri baslat.bat kendisi kurar (ilk açılışta internet gerekir).
+
+
+2) ÇALIŞTIRMA
+-------------
+Windows:   klasörü zip'ten çıkar (zip'in içinden çalıştırma!), baslat.bat'a çift tıkla.
+Mac/Linux: Terminal'de klasöre gir ve  ./baslat.sh  yaz.
+
+Terminalden elle kurmak istersen (Windows, Komut İstemi):
+    cd KLASÖRÜN\YOLU\mercek
+    python -m venv .venv
+    .venv\Scripts\python -m pip install -r requirements.txt
+    .venv\Scripts\python app.py
+Sonraki açılışlarda yalnızca son satır yeterli.
+
+Site ilk açılışta ÖRNEK (demo) verilerle gelir: hayalî 4 fon, örnek kartlar ve
+yorumlar. Hepsi "ÖRNEK" rozetli; Veri Yönetimi'nden tek tıkla silinir.
+
+
+3a) BANKADAKİ FONLARINI PDF İLE YÜKLEME ("Fonlarım (banka)" sayfası)
+-------------------------------------------------------------------
+- İnternet şubesinden "yatırım fonu işlem dökümü", "hesap hareketleri" ya da
+  "portföy özeti" PDF'ini indir. Birden fazla PDF'i aynı anda seçebilirsin.
+- Önce "Fonları keşfet" sayfasından TEFAS fon listesini bir kez indir; fon
+  adlarının tanınması için gerekli (sadece adı yazan bankalar için önemli).
+- PDF şifreliyse şifre kutusuna bankanın verdiği şifreyi yaz.
+- "Dosyayı tara" → önizleme ekranı açılır. Satırları kontrol et, yanlışları
+  düzelt ya da işaretini kaldır → "Seçilenleri kaydet".
+- Fonlar takip listene eklenir, TEFAS'tan güncel fiyatları çekilir, güncel
+  değer ve kâr/zarar hesaplanır. Bu kayıtlar sanal portföyden AYRI tutulur.
+- Gizlilik: PDF diske kaydedilmez, yalnızca bellekte okunur; şifre saklanmaz.
+- PDF bulamazsan mobil uygulamadaki "Fonlarım/Portföyüm" ekranının ekran
+  görüntüsünü (PNG/JPG) doğrudan yükleyebilirsin; yazılar bilgisayarında okunur
+  (internete gönderilmez). Ekran görüntüsünden yapılmış PDF'ler de okunur.
+- Her bankanın PDF düzeni farklıdır. Bir satırı yanlış okursa önizlemede düzelt
+  ya da "Elle işlem ekle" ile ekle.
+
+
+3) VERİ EKLEME (HEPSİ ELLE, TAMAMEN KURALLARA UYGUN)
+---------------------------------------------------
+Veri Yönetimi sayfasında:
+
+a) Fon ekle (TEFAS'tan):
+   - "TEFAS bağlantı testi" → 3 adımın da ✓ olduğunu gör.
+   - "TEFAS fon listesini indir" (bir kez yeterli).
+   - Arama kutusuna fon adı ya da kodu yaz (ör. "para piyasası", "altın").
+   - "Ekle + fiyat çek" → fon eklenir, son 4 ayın fiyatları gelir.
+   - Kategori ve valör otomatik tahmin edilir; izahnameden kontrol et,
+     gerekirse "+ Fonu elle ekle / düzenle" ile düzelt.
+   - Fiyatları sonra güncellemek için fon satırındaki "Fiyatı güncelle".
+
+b) Fiyatları elle yüklemek istersen (TEFAS bağlantısı çalışmazsa): "+ Fiyat dosyası yükle (elle)"
+   - TEFAS sitesinde fonun sayfasından fiyatları al, Excel'e yapıştır.
+   - İki sütun bırak: tarih | fiyat   (örn. 05.12.2026 | 6,216344)
+   - Farklı kaydet → "CSV (noktalı virgülle ayrılmış)" → siteye yükle.
+   (Not: TEFAS bağlantısı, TEFAS'ın herkese açık sitesinin kullandığı adresleri
+    kullanan açık kaynaklı tefas-crawler kütüphanesiyle çalışır; resmî
+    belgelenmiş bir API değildir. Günde bir kez güncellemek yeterli.)
+
+c) Sosyal medya yorumları: "2 · Sosyal medya yorumlarını ekle"
+   - X'te fonun kodunu/adını arat, yorumları OKU.
+   - Fonu ve platformu seç, yorumları HER SATIRA BİR TANE olacak şekilde yapıştır.
+   - Farklı tarihli yorumlar için satır başına tarih yaz:
+         2026-12-03 | Bu fon son ayda çok iyi gitti.
+   - Kullanıcı adı / profil / link YAZMA. Yazarsan da @etiketler ve linkler
+     otomatik gizlenir.
+   - Her yorum otomatik olarak Olumlu / Nötr-soru / Olumsuz etiketlenir ve fonun
+     "Görüş nabzı" kartına eklenir. Yanlış etiketi yorumun yanındaki "düzelt…"
+     kutusundan değiştir.
+   - Sunum için öneri: göstereceğin 3-4 fon için 15-30 yorum yeterli.
+   - Anket/görüşme cevaplarını da aynı yerden "Anket" ya da "Görüşme"
+     platformunu seçerek ekleyebilirsin.
+
+d) KAP / haber kartları: "3 · KAP / haber kaydı ekle" formu ya da CSV yükleme.
+
+e) "Yorumları indir (CSV)" ile verileri Excel'e alıp rapora ek koyabilirsin.
+
+
+3b) OTOMATİK GÜNCELLEME, HABERLER VE ETİKETLER
+---------------------------------------------
+- Site her açıldığında arka planda: takip ettiğin fonların fiyatları günde bir
+  kez, haberler 3 saatte bir güncellenir. Sağ üstteki ↻ ile hemen güncelleyebilirsin.
+- Haberler AA, Bloomberg HT, Habertürk ve Dünya'nın RSS akışlarından gelir; sadece
+  fonlarla ilgili olanlar (fon kodu/şirketi, fon, TEFAS, SPK, faiz, tasfiye...)
+  gündeme eklenir. Gündem sayfasında "Haberleri güncelle" butonu da var.
+- Fonlara ☆ yıldız ve renk verebilirsin (yeşil/kırmızı/mavi/sarı). Yıldızlılar
+  her listenin en üstünde durur. Renklerin anlamını Profil sayfasından değiştir.
+
+
+4) GİZLİLİK
+-----------
+- Kullanıcı adı, profil bilgisi ve gönderi linki kaydedilmez.
+- Yorumlar tek tek kişiler olarak değil, fon bazında toplu eğilim olarak sunulur.
+- Eğilim, kelime listesine dayalı basit bir analizdir; ironiyi kaçırabilir.
+- Görüş nabzı "sosyal medyada yazanların" eğilimidir, tüm yatırımcıların değil.
+  Sunumda böyle söyle.
+
+
+5) SUNUM İÇİN DEMO AKIŞI (yaklaşık 3 dakika)
+--------------------------------------------
+1. Gündem: kaynak türü etiketleri, tarih, "Neden görüyorum?" satırı; sağda
+   her fonun görüş nabzı çubuğu.
+2. Fon detay: grafik, "Görüş nabzı" (çoğunluk ne düşünüyor), otomatik özet.
+3. MERCEK AI: bir iddia sor (örn. "XXX fonu düşecek diyorlar") → resmî
+   kaynakta karşılığı var mı + o fonun görüş nabzı.
+4. Sanal Portföy: emir ver, karar notu yaz, kaynakları işaretle → valör →
+   öğrenme özeti.
+5. Veri Yönetimi: "Yol haritası · Resmî X API" kartı → "yatırım sonrası
+   otomatik ve resmî kanaldan veri" mesajı.
+
+
+6) RAPORA EKLEMEK İÇİN (4.5 Olgunluk düzeyi ve sınırlar)
+--------------------------------------------------------
+"Sosyal medya platformları (ör. X) izinsiz otomatik veri toplamayı (scraping)
+kullanım şartlarında yasakladığından ve resmî X API'si ücretli olduğundan,
+prototipte kullanıcı yorumları ekip tarafından elle derlenmiş ve kullanıcı adı,
+profil bilgisi ve gönderi bağlantısı kaydedilmeden anonim olarak sisteme
+girilmiştir. Yorumlar kural tabanlı bir duygu analiziyle olumlu/nötr/olumsuz
+olarak sınıflandırılmakta ve fon bazında toplu eğilim olarak sunulmaktadır.
+Örneklem küçüktür ve platformda yazan kullanıcıların görüşünü yansıtır; tüm
+yatırımcıları temsil etmez. Ürün aşamasında veri, X'in resmî API'si üzerinden
+(kullandıkça öde; okunan gönderi başına yaklaşık 0,005 $) aynı anonimleştirme
+kurallarıyla otomatik olarak alınacaktır."
+
+Bu maliyeti İş Modeli / maliyet yapısı bölümünde de kullanabilirsin:
+örn. 50 fon × günde 20 gönderi ≈ 1.000 gönderi/gün ≈ 5 $/gün ≈ 150 $/ay.
+
+
+7) DOSYALAR
+-----------
+app.py              Web sunucusu ve sayfalar (Flask)
+db.py               Veri tabanı, sanal portföy hesaplama motoru, görüş nabzı
+duygu.py            Anonimleştirme ve olumlu/olumsuz analizi
+banka_pdf.py        Banka PDF'inden / ekran görüntüsünden fon okuma
+fon_profili.py      Mercek AI: fon türüne göre bilgi + gerçek fiyatlardan performans
+haber_arsivi.py     Gündeme eklenen gerçek haber özetleri (fon tasfiyeleri, Eyl-Ara 2026)
+mercek_ai.py        MERCEK AI (kural tabanlı kaynak arama)
+demo_veri.py        Örnek veriler
+toplayicilar/       tefas.py (isteğe bağlı TEFAS fiyat çekme)
+templates/, static/ Sayfa tasarımları (static/logo.svg = logo; logo-koyu.svg ve
+                    logo-tek-renk.svg koyu zemin ve tek renk sürümleri)
+veri/               Veri tabanı (ilk çalıştırmada oluşur)
+
+
+SITEYI INTERNETTEN PAYLASMA (paylas.bat)
+----------------------------------------
+Ayni Wi-Fi'da olmayan kisilere link gondermek icin:
+1. baslat.bat'a cift tikla, site acilsin (bu pencere acik kalsin).
+2. paylas.bat'a cift tikla. Ilk seferde ucretsiz "cloudflared" programi kurulur
+   (Cloudflare'in hesap gerektirmeyen "Quick Tunnel" ozelligi).
+3. Siyah pencerede "https://....trycloudflare.com" ile biten satiri bul, bu linki gonder.
+- Link sadece bilgisayarin acik ve iki pencere de acikken calisir. Pencereyi kapatinca link kapanir.
+- Her calistirmada link degisir.
+- Linkten girenler "Misafir gorunumu"nde: Fonlarim (banka), Veri yonetimi ve Profil gizli,
+  hicbir sey degistiremezler. Ana sayfa, Fonlari kesfet, fon sayfalari, Gundem, Sanal portfoy
+  (sadece bakma) ve Mercek AI acik.
+- Takip listendeki fon kodlarini (banka tutarlari olmadan) misafirler de gorur.
+- Quick Tunnel test/demo amaclidir; kalici yayin icin hesap sistemi ve sunucu gerekir.
+
+
+SITEYI INTERNETE KOYMA (Render, ucretsiz demo surumu)
+------------------------------------------------------
+Bu surumde herkes misafirdir: Fonlarim (banka), Veri yonetimi ve Profil kapalidir.
+1. demo_paketi_hazirla.bat'a cift tikla -> veri_demo\mercek_demo.db olusur
+   (banka fonlarin, sanal portfoyun ve adin bu kopyadan silinir).
+2. GitHub'da OZEL (Private) bir depo ac, mercek klasorundeki her seyi yukle;
+   SADECE .venv ve veri klasorlerini YUKLEME.
+3. render.com'a GitHub hesabinla gir -> New -> Blueprint -> depoyu sec -> Apply.
+   render.yaml ayarlari kendisi okur. Birkac dakika sonra https://....onrender.com linki hazir olur.
+- 15 dakika kimse girmezse site uyur; ilk giris yaklasik 1 dakika surer. Sunumdan once linki bir kez ac.
+- Sunucu yeniden baslayinca veriler demo dosyasina doner (sorun degil).

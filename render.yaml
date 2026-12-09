@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: mercek
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-sunucu.txt
+    startCommand: waitress-serve --host 0.0.0.0 --port $PORT --threads 16 app:app
+    envVars:
+      - key: MERCEK_DEMO
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: SECRET_KEY
+        generateValue: true
