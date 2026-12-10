@@ -123,7 +123,7 @@ def otomatik_guncelle(force=False):
                 db.set_setting("fiyat_otomatik_tarih", now.strftime("%Y-%m-%d"))
                 db.log("OTOMATİK", f"{n} fonun fiyatı güncellendi")
             son = db.get_setting("haber_son_guncelleme")
-            if force or not son or (now - datetime.strptime(son, "%Y-%m-%d %H:%M")).total_seconds() > 3 * 3600:
+            if force or not son or (now - datetime.strptime(son, "%Y-%m-%d %H:%M")).total_seconds() > 3600:
                 from toplayicilar import haberler
                 try:
                     r = haberler.fetch_all()
@@ -152,8 +152,14 @@ def guncelle():
 
 @app.post("/haberler/guncelle")
 def haberler_guncelle():
+    import time
     from toplayicilar import haberler
+    if is_guest() and time.time() - _AUTO.get("haber_manual", 0) < 300:
+        flash("Haberler birkaç dakika önce güncellendi; biraz sonra tekrar deneyebilirsin.", "ok")
+        return redirect(request.referrer or url_for("gundem"))
+    _AUTO["haber_manual"] = time.time()
     added, seen, errors = haberler.fetch_all()
+    db.log("HABER", f"Elle güncelleme: {seen} tarandı, {added} eklendi, hata: {errors}")
     flash(f"{seen} haber tarandı, fonlarla ilgili {added} yeni haber gündeme eklendi."
           + (f" Ulaşılamayan kaynak: {', '.join(errors)}." if errors else ""), "ok" if seen else "err")
     return redirect(request.referrer or url_for("gundem"))
@@ -163,9 +169,9 @@ def haberler_guncelle():
 # paylas.bat ile açılan internet linkinden gelenler "misafir"dir: siteyi gezip Mercek AI'ya soru sorabilir,
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
 GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static",
-               "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle"}
+               "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
-GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle"}
+GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 GUEST_MAX_WATCH = 150
 
 

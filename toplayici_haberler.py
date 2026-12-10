@@ -19,7 +19,13 @@ FEEDS = [
     ("Bloomberg HT", "https://www.bloomberght.com/rss"),
     ("Habertürk", "https://www.haberturk.com/rss/ekonomi.xml"),
     ("Dünya", "https://www.dunya.com/rss"),
+    ("NTV", "https://www.ntv.com.tr/ekonomi.rss"),
+    ("TRT Haber", "https://www.trthaber.com/ekonomi_articles.rss"),
 ]
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/131.0 Safari/537.36 MERCEK-RSS",
+           "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
+           "Accept-Language": "tr-TR,tr;q=0.9"}
 
 TR_LOWER = str.maketrans("İIŞĞÜÖÇ", "iışğüöç")
 
@@ -124,7 +130,7 @@ def fetch_all(max_age_days=14):
     added, seen, errors = 0, 0, []
     for name, url in FEEDS:
         try:
-            r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0 (MERCEK prototip; RSS okuyucu)"})
+            r = requests.get(url, timeout=12, headers=HEADERS)
             r.raise_for_status()
             items = parse_feed(r.content)
         except Exception as e:  # noqa
