@@ -27,7 +27,7 @@
     <a class="brand" href="{{ url_for('anasayfa') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="">mercek<span class="dotc">.</span></a>
     <div class="tagline">Para sanal. Piyasa gerçek.<br>Deneyim senin.</div>
     <nav class="nav">
-      {% for ep, label, ic in MAIN if not (guest and ep == 'fonlarim') %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ label }}</a>{% endfor %}
+      {% for ep, label, ic in MAIN %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ label }}</a>{% endfor %}
       <div class="sep"></div>
 {% if not guest %}      <a href="{{ url_for('veri') }}" class="{{ 'on' if ACTIVE=='veri' }}">{{ icon('data') }}Veri yönetimi</a>{% endif %}
       <a href="{{ url_for('hakkinda') }}" class="{{ 'on' if ACTIVE=='hakkinda' }}">{{ icon('info') }}Hakkında</a>
@@ -45,7 +45,7 @@
         {% elif user_name %}<a class="userchip" href="{{ url_for('profil') }}" title="Profil"><span class="av">{{ user_initials }}</span><span class="nm">{{ user_name }}</span></a>{% endif %}
       </div>
     </header>
-    {% if guest and demo %}<div class="guestbar">👀 <b>MERCEK demo sürümü.</b> Fon arayıp takibe alabilir, 100.000 TL sanal parayla kendi portföyünde deneme yapabilir ve Mercek AI'ya soru sorabilirsin. Senin sanal portföyünü yalnızca sen görürsün. Banka sayfaları kapalı. Yatırım tavsiyesi değildir.</div>
+    {% if guest and demo %}<div class="guestbar">👀 <b>MERCEK demo sürümü.</b> Fon arayıp takibe alabilir, 100.000 TL sanal parayla kendi portföyünde deneme yapabilir ve Mercek AI'ya soru sorabilirsin. Senin sanal portföyünü yalnızca sen görürsün. Fonlarım (banka) sayfası örnek bir portföyle çalışır; banka dosyası yüklenmez. Yatırım tavsiyesi değildir.</div>
     {% elif guest %}<div class="guestbar">👀 <b>Misafir görünümü.</b> Fonları inceleyebilir, gündemi okuyabilir ve Mercek AI'ya soru sorabilirsin. Banka bilgileri gizli, değişiklik yapılamaz.</div>{% endif %}
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
@@ -55,7 +55,7 @@
   </main>
 </div>
 <nav class="mobilebar">
-  {% for ep, label, ic in MAIN if ep != 'gundem' and not (guest and ep == 'fonlarim') %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ {'anasayfa':'Ana sayfa','fonlar':'Keşfet','fonlarim':'Fonlarım','portfoy':'Sanal','ai':'AI'}[ep] }}</a>{% endfor %}
+  {% for ep, label, ic in MAIN if ep != 'gundem' %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ {'anasayfa':'Ana sayfa','fonlar':'Keşfet','fonlarim':'Fonlarım','portfoy':'Sanal','ai':'AI'}[ep] }}</a>{% endfor %}
 </nav>
 {% block scripts %}{% endblock %}
 </body>

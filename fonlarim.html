@@ -3,6 +3,7 @@
 {% block h1 %}Fonlarım (banka){% endblock %}
 {% block sub %}Bankandaki gerçek fonlarını PDF ile yükle, güncel değerlerini tek yerden takip et.{% endblock %}
 {% block content %}
+{% if ornek %}<div class="notice">👀 <b>Örnek portföy.</b> Bu sayfada kimsenin gerçek verisi yok: {{ ornek_gun }} gün önce üç bankada toplam 50.000 TL'lik fon alınmış olsaydı bugün <b>gerçek TEFAS fiyatlarıyla</b> ne durumda olacağını görüyorsun. Gerçek sürümde kullanıcı kendi bankasının PDF dökümünü ya da ekran görüntüsünü yükler; dosya kendi bilgisayarında okunur ve saklanmaz.</div>{% endif %}
 <section class="hero compact">
   <div>
     <span class="pill">🏦 BANKADAKİ FONLARIN</span>
@@ -46,7 +47,7 @@
           <td class="n">{{ '₺' ~ h.cost|tl if h.cost else '—' }}</td>
           <td class="n {{ 'up' if (h.pl or 0)>=0 else 'down' }}">{% if h.pl is not none %}<b>{{ '+' if h.pl>=0 }}₺{{ h.pl|tl }}</b><div>{{ h.pl_pct|pct }}</div>{% else %}—{% endif %}</td>
           <td>{% with r = risk_of(h.code), mini = true %}{% include "_risk.html" %}{% endwith %}</td>
-          <td><a class="btn ghost sm" href="{{ url_for('fonlarim_duzenle', code=h.code, banka=h.bank) }}">✎ Düzenle</a></td>
+          <td>{% if not ornek %}<a class="btn ghost sm" href="{{ url_for('fonlarim_duzenle', code=h.code, banka=h.bank) }}">✎ Düzenle</a>{% else %}<span class="mini">alış {{ h.alis_tarihi }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
         {% endfor %}
@@ -58,6 +59,7 @@
     </section>
     {% endif %}
 
+    {% if not ornek %}
     <section class="card">
       <div class="cardhead"><h3>İşlem kayıtları</h3>
         {% if txs %}<form class="inline" method="post" action="{{ url_for('fonlarim_temizle') }}" onsubmit="return confirm('Tüm banka fonu kayıtları silinsin mi?')"><button class="btn danger sm">Tümünü sil</button></form>{% endif %}</div>
@@ -76,9 +78,21 @@
       <div class="empty"><i>🏦</i>Henüz kayıt yok. Sağdaki alandan bankanın PDF'ini ya da ekran görüntüsünü yükle.</div>
       {% endif %}
     </section>
+    {% elif not hold %}
+    <section class="card"><div class="empty"><i>⏳</i>Örnek portföyün fiyatları hazırlanıyor. Bir dakika sonra sayfayı yenile.</div></section>
+    {% endif %}
   </div>
 
   <div>
+    {% if ornek %}
+    <section class="card tint-lime">
+      <h3>Gerçek sürümde nasıl çalışır?</h3>
+      <p class="note" style="margin-top:0">1. Bankanın mobil uygulamasındaki "Fonlarım" ekranının görüntüsünü ya da portföy PDF'ini yüklersin (birden fazla banka olabilir).</p>
+      <p class="note">2. MERCEK fon kodunu, adedi ve tutarı okur; sen önizlemede kontrol edip onaylarsın.</p>
+      <p class="note">3. Fonların banka banka ayrılır; güncel TEFAS fiyatıyla değer, kâr/zarar ve 1–7 risk değeri hesaplanır. Tasfiyedeki fonlar ayrıca işaretlenir.</p>
+      <p class="mini" style="margin-bottom:0">🔒 Bu demo sürümünde banka dosyası yükleme kapalıdır: kişisel finansal verinin sunucuya gönderilmemesi için bu özellik yalnızca kullanıcının kendi bilgisayarındaki sürümde çalışır.</p>
+    </section>
+    {% else %}
     <section class="card tint-lime">
       <h3>PDF ya da ekran görüntüsünden yükle</h3>
       <p class="note" style="margin-top:0">Bankanın <b>portföy / fon dökümü PDF'ini</b> ya da mobil uygulamadaki <b>"Fonlarım" ekranının görüntüsünü</b> (PNG/JPG) buraya bırak. Birden fazla dosya seçebilirsin. Ekran görüntüsünde fon adı ya da kodu, pay adedi ve tutar görünsün.</p>
@@ -106,12 +120,13 @@
         <p class="mini" style="margin-bottom:0">Aynı bankaya aynı fonu tekrar eklersen eski kaydın yerine geçer.</p>
       </form>
     </section>
+    {% endif %}
     <section class="card">
       <h3>Nasıl hesaplanıyor?</h3>
       <p class="note" style="margin:0 0 6px"><b>Güncel değer</b> = adet × güncel birim fiyat (TEFAS)</p>
       <p class="note" style="margin:0 0 6px"><b>Kâr / zarar</b> = güncel değer − ilk alış tutarı</p>
       <p class="note" style="margin:0 0 6px">Bankan adet göstermiyorsa (Ziraat gibi): <b>adet</b> = (maliyet + kâr/zarar) ÷ güncel fiyat</p>
-      <p class="note" style="margin:0">Herhangi iki bilgiyle üçüncüsü hesaplanır. Bu bir takip aracıdır; banka hesabına bağlanmaz, işlem yapmaz. Bir fonu değiştirmek için tablodaki <b>✎ Düzenle</b>'ye bas.</p>
+      <p class="note" style="margin:0">Herhangi iki bilgiyle üçüncüsü hesaplanır. Bu bir takip aracıdır; banka hesabına bağlanmaz, işlem yapmaz.{% if not ornek %} Bir fonu değiştirmek için tablodaki <b>✎ Düzenle</b>'ye bas.{% endif %}</p>
     </section>
   </div>
 </div>

@@ -17,7 +17,7 @@ import mercek_ai
 import os
 import shutil
 
-# Sunucu (internet) sürümü: MERCEK_DEMO=1 iken herkes misafirdir; banka sayfaları kapalıdır.
+# Sunucu (internet) sürümü: MERCEK_DEMO=1 iken herkes misafirdir; Fonlarım yalnızca örnek portföyü gösterir.
 DEMO = os.environ.get("MERCEK_DEMO") == "1"
 
 app = Flask(__name__, template_folder=".", static_folder=None)
@@ -108,6 +108,8 @@ def otomatik_guncelle(force=False):
                     db.log("OTOMATİK", f"TEFAS fon listesi: {_tf.refresh_fund_list()} fon")
             except Exception as e:  # noqa
                 db.log("HATA", f"TEFAS fon listesi alınamadı: {e}")
+            if DEMO:
+                _ornek_hazirla()
             if force or db.get_setting("fiyat_otomatik_tarih") != now.strftime("%Y-%m-%d"):
                 from toplayicilar import tefas
                 n = 0
@@ -168,11 +170,54 @@ def haberler_guncelle():
 # ------------------------------------------------------------------ Misafir (paylaşım linki) görünümü
 # paylas.bat ile açılan internet linkinden gelenler "misafir"dir: siteyi gezip Mercek AI'ya soru sorabilir,
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
-GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static",
+GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static", "fonlarim",
                "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
 GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 GUEST_MAX_WATCH = 150
+
+
+# Misafirler Fonlarım (banka) sayfasını ÖRNEK bir portföyle görür. Kurgusal tutarlar, gerçek TEFAS fiyatları:
+# "30 gün önce bu bankalarda bu tutarlarda fon alınmış olsaydı bugün ne durumda olurdu?" Kimsenin gerçek verisi değildir.
+ORNEK_BANKA = [("ZPC", "Ziraat Bankası", 25000), ("TTE", "İş Bankası", 15000), ("AFT", "Akbank", 10000)]
+ORNEK_GUN = 30
+
+
+def _ornek_hazirla():
+    """Sunucu sürümünde örnek portföydeki fonların takipte ve fiyatlarının mevcut olmasını sağlar."""
+    from toplayicilar import tefas
+    for code, _b, _t in ORNEK_BANKA:
+        try:
+            if not db.q("SELECT 1 FROM tefas_funds WHERE code=?", (code,), one=True):
+                continue
+            ensure_fund(code)
+            n = db.q("SELECT COUNT(*) c FROM prices WHERE fund_code=? AND price>0", (code,), one=True)["c"]
+            if n < 20:
+                tefas.collect_prices(code, days=120)
+        except Exception as e:  # noqa
+            db.log("HATA", f"Örnek portföy {code}: {e}")
+
+
+def _ornek_holdings():
+    from datetime import timedelta
+    gun0 = (datetime.now() - timedelta(days=ORNEK_GUN)).strftime("%Y-%m-%d")
+    out = []
+    for code, bank, tutar in ORNEK_BANKA:
+        lp = db.last_positive_price(code)
+        p0 = db.q("SELECT date, price FROM prices WHERE fund_code=? AND price>0 AND date<=? ORDER BY date DESC LIMIT 1",
+                  (code, gun0), one=True) or \
+            db.q("SELECT date, price FROM prices WHERE fund_code=? AND price>0 ORDER BY date LIMIT 1", (code,), one=True)
+        if not lp or not p0:
+            continue
+        fund = db.q("SELECT title, category, star, color FROM funds WHERE code=?", (code,), one=True)
+        units = tutar / p0["price"]
+        value = units * lp["price"]
+        out.append({"code": code, "bank": bank, "title": fund["title"] if fund else code, "tasfiye": False,
+                    "star": False, "color": None, "category": fund["category"] if fund else "Diğer",
+                    "units": units, "cost": float(tutar), "price": lp["price"], "price_date": lp["date"],
+                    "value": value, "pl": value - tutar, "pl_pct": (value / tutar - 1) * 100,
+                    "n": 1, "last": p0["date"], "alis_tarihi": p0["date"]})
+    return out
 
 
 def owner_id():
@@ -893,13 +938,14 @@ def veri_demo(islem):
 def fonlarim():
     import banka_pdf
     secili = request.args.get("banka", "")
-    all_hold = banka_pdf.holdings()
+    ornek = is_guest()
+    all_hold = _ornek_holdings() if ornek else banka_pdf.holdings()
     tabs = banka_pdf.bank_groups(all_hold)
     hold = [h for h in all_hold if not secili or h["bank"] == secili]
     groups = banka_pdf.bank_groups(hold)
-    txs = [dict(t) for t in db.q("SELECT b.*, f.title FROM bank_tx b LEFT JOIN funds f ON f.code=b.fund_code "
-                                 "ORDER BY b.date DESC, b.id DESC")
-           if not secili or (t["bank"] or banka_pdf.NO_BANK) == secili]
+    txs = [] if ornek else [dict(t) for t in db.q("SELECT b.*, f.title FROM bank_tx b LEFT JOIN funds f "
+                                                  "ON f.code=b.fund_code ORDER BY b.date DESC, b.id DESC")
+                            if not secili or (t["bank"] or banka_pdf.NO_BANK) == secili]
     total = sum(h["value"] or 0 for h in hold)
     cost = sum(h["cost"] or 0 for h in hold if h["value"] is not None)
     cats = {}
@@ -910,7 +956,8 @@ def fonlarim():
     return render_template("fonlarim.html", hold=hold, txs=txs, total=total, cost=cost, cats=cats,
                            missing=[h["code"] for h in hold if h["value"] is None], n_list=n_list,
                            groups=groups, tabs=tabs, secili=secili, banks=banka_pdf.BANKS,
-                           all_total=sum(h["value"] or 0 for h in all_hold), NO_BANK=banka_pdf.NO_BANK)
+                           all_total=sum(h["value"] or 0 for h in all_hold), NO_BANK=banka_pdf.NO_BANK,
+                           ornek=ornek, ornek_gun=ORNEK_GUN)
 
 
 @app.post("/fonlarim/pdf")
