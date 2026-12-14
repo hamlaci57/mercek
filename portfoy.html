@@ -15,6 +15,14 @@
 
 <div class="side">
   <div>
+    {% if gecmis|length > 1 %}
+    <div class="card">
+      <div class="cardhead"><h2>Portföyünün değeri</h2><span class="mini">{{ gecmis[0].date[8:10] }}.{{ gecmis[0].date[5:7] }} – bugün · kesikli çizgi: 100.000 TL başlangıç</span></div>
+      <svg id="pchart" class="chart"></svg>
+      {% set f0 = gecmis[0].total %}{% set fN = gecmis[-1].total %}
+      <p class="mini" style="margin:6px 0 0">Gerçek TEFAS fiyatlarıyla günlük hesaplanır (nakit + valör bekleyen alımlar + fonların değeri). En yüksek: ₺{{ (gecmis|map(attribute='total')|max)|tl }} · en düşük: ₺{{ (gecmis|map(attribute='total')|min)|tl }}</p>
+    </div>
+    {% endif %}
     <div class="card">
       <h2>Pozisyonlar</h2>
       {% if s.holdings %}
@@ -157,5 +165,7 @@ function emirAc(code, y){
   setTimeout(() => tutar.focus(), 300); return false;
 }
 upd();
+{% if gecmis|length > 1 %}cizgiGrafik(document.getElementById('pchart'), {{ gecmis|tojson }}.map(d => ({date: d.date, v: d.total})),
+  {ref: 100000, refLabel: 'başlangıç', tip: v => '₺' + v.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2})});{% endif %}
 </script>
 {% endblock %}

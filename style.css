@@ -404,3 +404,122 @@ tr.bankrow td{background:#f3f6ea;border-bottom:1px solid var(--line);padding:9px
 .rcard.cc-yesil{background:linear-gradient(135deg,#f4fbe6,#dff0c4);border-left-color:#6fb33c}
 .rcard.cc-mor{background:linear-gradient(135deg,#f6f1fd,#e3d8f7);border-left-color:#8a6fd0}
 .rcard.cc-turuncu{background:linear-gradient(135deg,#fff6ea,#fde0bd);border-left-color:#e48a2a}
+
+/* ---------- geçmişte alsaydım + grafik ---------- */
+.gsonuc{background:#ffffffb3;border-radius:14px;padding:12px 14px;margin:12px 0 8px}
+.gbig{font-size:26px;font-weight:900;letter-spacing:-.8px;margin:4px 0 2px}
+.gl{stroke:#eef1f4}.gt{fill:#8a96a3}.ht{fill:#14202e}
+
+/* ---------- ana sayfa: bugün portföyünde ne oldu ---------- */
+.gozet{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-left:6px solid #8fcb57}
+.gozet.zdown{border-left-color:#e1713c}
+.gzbig{font-size:30px;font-weight:900;letter-spacing:-1px;margin:4px 0}.gzbig small{font-size:15px;font-weight:700}
+.gzlist{display:flex;flex-wrap:wrap;gap:8px;max-width:60%}
+.gzchip{border-radius:50px;padding:6px 12px;font-size:13px;background:#f6f7f0;color:var(--ink);white-space:nowrap}
+.gzchip:hover{text-decoration:none;filter:brightness(.96)}
+.gzchip.up{background:#e3f4e9;color:#16704f}.gzchip.down{background:#fbe7e6;color:#a33c45}
+.gzchip.resmi{background:var(--resmi-bg);color:var(--resmi)}.gzchip.bell{background:#f0eafb;color:#65518f}.gzchip.more{background:var(--green);color:#fff}
+@media(max-width:760px){.gzlist{max-width:100%}}
+/* ---------- gündem: sadece benim fonlarım ---------- */
+.benimtog{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:50px;padding:6px 14px 6px 8px}
+.benimtog:hover{text-decoration:none}
+.benimtog .sw{width:34px;height:20px;border-radius:10px;background:#d4dacb;position:relative;transition:.2s}
+.benimtog .sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.benimtog.on{border-color:var(--green)}.benimtog.on .sw{background:var(--green)}.benimtog.on .sw i{left:16px}
+
+/* =====================================================================
+   KARANLIK MOD  ·  <html data-theme="dark">
+   ===================================================================== */
+html[data-theme=dark]{
+  --ink:#e3ebe5; --mut:#97a89c; --line:#2b3831; --paper:#0f1613; --white:#18211c;
+  --lime2:#223122; --lav:#29233d; --cream:#33291a; --green:#2f7a5c; --green2:#16402f;
+  --red:#ef8a8f; --up:#5fd39a;
+  --resmi:#8fdcb3; --resmi-bg:#173328; --haber:#9bbcf0; --haber-bg:#1b2840;
+  --kullanici:#f0c46c; --kullanici-bg:#352a12; --ai:#c1b0f0; --ai-bg:#2a2341;
+  color-scheme:dark;
+}
+html[data-theme=dark] body{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] a{color:#a6dc82}
+html[data-theme=dark] .btn,html[data-theme=dark] .btn:hover{color:#fff}
+html[data-theme=dark] .hero .btn{color:#24452f}
+html[data-theme=dark] :is(.sidebar,.card,.status,.tile,.filters a,.step,.mobilebar,.banktabs a,.userchip,.welcome .box,.bell,.bellmenu,
+  .rcard,.railempty,.railres,.quick button,.benimtog,.chipbtn,.railsearch input,input,select,textarea){background:#18211c;border-color:var(--line);color:var(--ink)}
+html[data-theme=dark] .card.tint-lav{background:#241f36}
+html[data-theme=dark] .card.tint-lime{background:#1d2a1d}
+html[data-theme=dark] .card.tint-cream{background:#2e2517}
+html[data-theme=dark] .stat{background:#1d2a1d}
+html[data-theme=dark] .stat:nth-child(2),html[data-theme=dark] .prbox:nth-child(2){background:#241f36}
+html[data-theme=dark] .stat:nth-child(3),html[data-theme=dark] .prbox:nth-child(3){background:#2e2517}
+html[data-theme=dark] .stat:nth-child(4){background:#1b2538}
+html[data-theme=dark] :is(.prbox,.quizscore div,.gzchip,.qopt:hover,.bmitem:hover,.empty,.decision,.mine-row,input[type=file],code){background:#1d2721;color:var(--ink)}
+html[data-theme=dark] .nav a:hover{background:#1d2721}
+html[data-theme=dark] .nav a.on,html[data-theme=dark] .mobilebar a.on{background:#223122;color:#b9e48f}
+html[data-theme=dark] :is(.btn.ghost,.pill,.seg,.chip.demo,.chip.lvl,.chip.s-notr,.status-pill){background:#223122;color:#c6e0b4}
+html[data-theme=dark] .btn.ghost:hover{background:#2a3c29}
+html[data-theme=dark] .btn.danger{background:#3a1f22;color:#f3a5aa}
+html[data-theme=dark] td{border-bottom-color:#25302a}
+html[data-theme=dark] tr.bankrow td{background:#1d2721}
+html[data-theme=dark] .frow:hover{background:#1d2721}
+html[data-theme=dark] :is(.bar,.pulsebar,.daybar){background:#26322b}
+html[data-theme=dark] :is(.banner,.notice,.tasfiye-badge){background:#33291a;color:#f0cf8c;border-color:#5a4520}
+html[data-theme=dark] .flash.ok{background:#173328;color:#9ee2bd}
+html[data-theme=dark] .flash.err{background:#3a1f22;color:#f3a5aa}
+html[data-theme=dark] .guestbar{background:#1b2538;border-color:#2d3d58;color:#b5ccef}
+html[data-theme=dark] :is(.valor,.rval){background:#2a2341;color:#c9b8f5}
+html[data-theme=dark] :is(.symbol,.rsym,.sym-diger){background:#29233d;color:#c9e7a4}
+html[data-theme=dark] :is(.sym-para,.rcard.sym-para .rsym){background:#3a3018}
+html[data-theme=dark] :is(.sym-hisse,.rcard.sym-hisse .rsym){background:#243323}
+html[data-theme=dark] :is(.sym-altin,.rcard.sym-altin .rsym){background:#3b2c17}
+html[data-theme=dark] :is(.sym-borc,.rcard.sym-borc .rsym){background:#1b2840}
+html[data-theme=dark] .rcard.up{background:linear-gradient(135deg,#18211c 55%,#173328)}
+html[data-theme=dark] .rcard.down{background:linear-gradient(135deg,#18211c 55%,#3a1f22)}
+html[data-theme=dark] .rcard.cc-yesil{background:linear-gradient(135deg,#1d2a1d,#2c4524)}
+html[data-theme=dark] .rcard.cc-mor{background:linear-gradient(135deg,#241f36,#3a2f5c)}
+html[data-theme=dark] .rcard.cc-turuncu{background:linear-gradient(135deg,#2e2517,#4a3416)}
+html[data-theme=dark] .railin{background:linear-gradient(180deg,#16402f 0,#1c4c39 210px,#121b17 210px)}
+html[data-theme=dark] .railres button{border-bottom-color:#25302a}
+html[data-theme=dark] .railres button:hover{background:#223122}
+html[data-theme=dark] .railchips button{background:#223122;color:#b9e48f}
+html[data-theme=dark] .railchips button:nth-child(3n+2){background:#2a2341;color:#c9b8f5}
+html[data-theme=dark] .railchips button:nth-child(3n){background:#33291a;color:#f0cf8c}
+html[data-theme=dark] .bmitem.new{background:#1d2a1d}
+html[data-theme=dark] .bmall{border-top-color:#25302a}
+html[data-theme=dark] :is(.bk.dusus,.gzchip.down,.qopt.wrong,.chip.s-olumsuz){background:#3a1f22;color:#f3a5aa}
+html[data-theme=dark] :is(.bk.yukselis,.gzchip.up,.qopt.right,.olagan.sakin,.chip.s-olumlu){background:#173328;color:#8fdcb3}
+html[data-theme=dark] .gzchip.bell{background:#2a2341;color:#c9b8f5}
+html[data-theme=dark] .olagan.orta{background:#33291a;color:#f0cf8c}
+html[data-theme=dark] .olagan.buyuk{background:#3d2816;color:#f2b07a}
+html[data-theme=dark] .olagan.cokbuyuk{background:#3a1f22;color:#f3a5aa}
+html[data-theme=dark] .jstep{background:#18211cb3;color:var(--ink)}
+html[data-theme=dark] .jstep:hover{background:#18211c}
+html[data-theme=dark] .jstep .n{background:#18211c;border-color:#3a4d35}
+html[data-theme=dark] .gsonuc{background:#121b17b3}
+html[data-theme=dark] .benimtog .sw{background:#3a4a40}
+html[data-theme=dark] .tnews{color:var(--ink);border-bottom-color:#25302a}
+html[data-theme=dark] .gl{stroke:#25302a}
+html[data-theme=dark] .gt{fill:#7e8f84}
+html[data-theme=dark] .ht{fill:#e3ebe5}
+html[data-theme=dark] svg.chart line[stroke="#eef1f4"]{stroke:#25302a}
+html[data-theme=dark] svg.chart text[fill="#8a96a3"]{fill:#7e8f84}
+html[data-theme=dark] svg.chart text[fill="#14202e"]{fill:#e3ebe5}
+html[data-theme=dark] .brand,html[data-theme=dark] .brand .dotc{color:#b9e48f}
+html[data-theme=dark] .verdict,html[data-theme=dark] .aiband,html[data-theme=dark] .sidefoot{background:#241f36}
+html[data-theme=dark] .modes label:has(input:checked){background:#1d2a1d}
+html[data-theme=dark] .riskbar i:not(.on):not(.past){opacity:.35}
+html[data-theme=dark] .quick button.on{background:var(--green);color:#fff}
+/* tema düğmesi */
+.themebtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--green);display:grid;place-items:center;cursor:pointer;font-size:17px}
+html[data-theme=dark] .themebtn{background:#18211c;color:#f0cf8c}
+
+/* ---------- mobil düzeltmeleri ---------- */
+.gozet{margin-top:16px}
+@media(max-width:760px){
+  .cardhead{flex-wrap:wrap;gap:4px 10px}
+  .card > table,.card > form > table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .card > table td,.card > table th{white-space:nowrap}
+  .todaytop{gap:14px}.todaytop .big{font-size:26px}
+  .gzbig{font-size:26px}
+  .cmpinputs .btn{width:100%}
+  .themebtn,.bell{width:36px;height:36px}
+}
+.side > *,.grid > *{min-width:0}

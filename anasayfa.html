@@ -23,6 +23,22 @@
     <path d="M31 44l8 13m-17 7 14 2M205 86v19m-9-9h19M51 190v14m-7-7h14" stroke="#f6d98e" stroke-width="4" stroke-linecap="round"/>
   </svg>
 </section>
+{% if ozet %}{% set Z = ozet %}
+<section class="card gozet {{ 'zup' if Z.tl >= 0 else 'zdown' }}">
+  <div class="gzleft">
+    <span class="mini">Bugün portföyünde ne oldu? · {{ Z.date[8:10] }}.{{ Z.date[5:7] }} fiyatları · {{ Z.n }} fon</span>
+    <div class="gzbig {{ 'up' if Z.tl >= 0 else 'down' }}">{{ '+' if Z.tl >= 0 else '−' }}₺{{ Z.tl|abs|tl }} <small>({{ Z.pct|pct }})</small></div>
+    <span class="mini">Fonlarının toplam değeri ₺{{ Z.total|tl }}{% if not guest %} (banka + sanal){% endif %}</span>
+  </div>
+  <div class="gzlist">
+    {% for m in Z.up %}<a href="{{ url_for('fon', code=m.code) }}" class="gzchip up">▲ <b>{{ m.code }}</b> {{ m.pct|pct }}</a>{% endfor %}
+    {% for m in Z.down %}<a href="{{ url_for('fon', code=m.code) }}" class="gzchip down">▼ <b>{{ m.code }}</b> {{ m.pct|pct }}</a>{% endfor %}
+    {% if Z.resmi %}<a href="{{ url_for('gundem', benim='1', tur='resmi') }}" class="gzchip resmi">📄 {{ Z.resmi }} yeni resmî açıklama</a>{% endif %}
+    {% if Z.unread %}<a href="{{ url_for('uyarilar') }}" class="gzchip bell">🔔 {{ Z.unread }} okunmamış bildirim</a>{% endif %}
+    <a href="{{ url_for('gundem', benim='1') }}" class="gzchip more">Fonlarımın haberleri →</a>
+  </div>
+</section>
+{% endif %}
 
 <div class="stats {{ 's4' if bank and not guest }}">
   <div class="stat"><span class="k">Kullanılabilir sanal nakit</span><span class="v">₺{{ s.cash|tl }}</span></div>

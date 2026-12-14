@@ -26,7 +26,7 @@ DEMO = os.environ.get("MERCEK_DEMO") == "1"
 app = Flask(__name__, template_folder=".", static_folder=None)
 
 # Düz paket: sayfa şablonları ve tasarım dosyaları ana klasörde. Yalnızca bu dosyalar dışarı verilir.
-_STATIC_OK = {"style.css", "form.js", "kenar.js", "logo.svg", "logo-koyu.svg", "logo-tek-renk.svg"}
+_STATIC_OK = {"style.css", "form.js", "kenar.js", "grafik.js", "ikon-192.png", "ikon-512.png", "ikon-apple.png", "ikon-maskable.png", "logo.svg", "logo-koyu.svg", "logo-tek-renk.svg"}
 
 
 @app.route("/static/<path:filename>", endpoint="static")
@@ -175,7 +175,7 @@ def haberler_guncelle():
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
 GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static", "fonlarim",
                "api_kenar", "api_kenar_ara", "uyarilar", "uyari_ekle", "uyari_sil", "bildirim_okundu", "test",
-               "karsilastir", "profil",
+               "karsilastir", "profil", "pwa_manifest", "pwa_sw",
                "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
 GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle",
@@ -270,7 +270,7 @@ def karsilama():
             ref = request.referrer if request.method == "POST" and request.referrer else None
             return redirect(ref or url_for("anasayfa"))
         return None
-    if request.endpoint == "hosgeldin":
+    if request.endpoint in ("hosgeldin", "pwa_manifest", "pwa_sw", "static"):
         return None
     _periyodik_guncelle()
     if not db.get_setting("kullanici_adi"):
@@ -504,7 +504,11 @@ def anasayfa():
         ("Sanal olarak dene", "100.000 TL sanal bakiyeyle gerçek fiyatlardan al-sat.", url_for("portfoy"),
          n_orders > 0),
     ]
-    return render_template("anasayfa.html", s=state, funds=funds[:6], n_funds=len(funds), news=news,
+    pos = [{"code": h["code"], "value": h["value"], "src": "Sanal"} for h in state["holdings"]]
+    if not is_guest():
+        pos += [{"code": h["code"], "value": h["value"], "src": "Banka"} for h in bank]
+    ozet = analiz.gunun_ozeti(pos, owner_id())
+    return render_template("anasayfa.html", s=state, funds=funds[:6], n_funds=len(funds), news=news, ozet=ozet,
                            bank=bank, bank_total=bank_total, onboarding=onboarding,
                            show_onboarding=not all(x[3] for x in onboarding), start=db.START_CASH)
 
@@ -550,13 +554,18 @@ def gundem():
     fon = request.args.get("fon", "")
     sql = "SELECT * FROM items WHERE 1=1"
     params = []
+    benim = request.args.get("benim") == "1"
+    my_codes = _benim_fonlarim()
+    if benim:
+        sql += " AND fund_code IN (%s)" % (",".join("?" * len(my_codes)) or "''")
+        params += my_codes
     if tur:
         sql += " AND source_type=?"
         params.append(tur)
     if fon:
         sql += " AND fund_code=?"
         params.append(fon)
-    else:
+    elif not benim:
         sql += " AND (fund_code IS NULL OR fund_code IN (SELECT code FROM funds WHERE watched=1))"
     sira = request.args.get("sira", "yeni")
     sql += " ORDER BY published_at " + ("ASC" if sira == "eski" else "DESC") + " LIMIT 300"
@@ -572,7 +581,17 @@ def gundem():
         f["pulse"] = db.opinion_pulse(f["code"])
     counts = {r["source_type"]: r["c"] for r in db.q("SELECT source_type, COUNT(*) c FROM items GROUP BY source_type")}
     return render_template("gundem.html", items=items, funds=funds, tur=tur, fon=fon, counts=counts, sira=sira,
+                           benim=benim, my_codes=my_codes,
                            haber_son=db.get_setting("haber_son_guncelleme"))
+
+
+def _benim_fonlarim():
+    """Kullanıcının sahip olduğu fonlar: sanal portföy + (misafir değilse) banka fonları."""
+    codes = [h["code"] for h in db.portfolio_state(owner_id())["holdings"]]
+    if not is_guest():
+        import banka_pdf
+        codes += [h["code"] for h in banka_pdf.holdings()]
+    return sorted(set(codes))
 
 
 # ------------------------------------------------------------------ Fon detay
@@ -614,6 +633,8 @@ def fon(code):
                            pulse=db.opinion_pulse(code, int(request.args.get("gun", 30) or 30)),
                            summary=mercek_ai.fund_summary(code), holding=holding, cash=state["cash"],
                            gunluk=analiz.gunluk_ozet(code), KINDS=uyari.KINDS,
+                           hist=[[r["date"], r["price"]] for r in db.q("SELECT date, price FROM prices WHERE fund_code=? "
+                                                                       "AND price>0 ORDER BY date", (code,))],
                            alerts=[dict(a) for a in db.q("SELECT * FROM alerts WHERE owner=? AND fund_code=? AND active=1",
                                                          (owner_id(), code))])
 
@@ -623,10 +644,49 @@ def fon(code):
 def ai():
     res = None
     qtext = request.values.get("soru", "").strip()
+    state = db.portfolio_state(owner_id())
+    pos = [{"code": h["code"], "value": h["value"]} for h in state["holdings"]]
+    if not is_guest():
+        import banka_pdf
+        pos += [{"code": h["code"], "value": h["value"]} for h in banka_pdf.holdings()]
     if qtext:
         res = mercek_ai.answer(qtext, guest=is_guest())
         res["pulses"] = [(c, db.opinion_pulse(c)) for c in res["funds"]]
-    return render_template("ai.html", res=res, soru=qtext)
+        qn = mercek_ai.norm(qtext)
+        # "Portföyüm ne kadar riskli / portföyümü açıkla"
+        if ("portföy" in qn or "portfoy" in qn or "fonlarım" in qn or "fonlarim" in qn) and any(
+                w in qn for w in ("risk", "açıkla", "acikla", "nasıl", "nasil", "durum", "analiz", "dağıl", "dagil",
+                                  "ne kadar", "değerlendir", "anlat")):
+            res["portfoy"] = analiz.portfoy_riski([dict(p) for p in pos]) or {"empty": True}
+            if res.get("verdict", "").startswith("Sistemde bu soruyla eşleşen kaynak bulunamadı"):
+                res["verdict"] = None
+        # "AFT neden düştü / yükseldi"
+        if res["funds"] and any(w in qn for w in ("neden", "niye", "niçin", "sebep", "ne oldu", "dalgalan")):
+            res["neden"] = [(c, analiz.gunluk_ozet(c)) for c in res["funds"][:2]]
+    return render_template("ai.html", res=res, soru=qtext, ornekler=_ai_ornekleri(pos))
+
+
+def _ai_ornekleri(pos):
+    """Kullanıcının fonlarına göre değişen örnek sorular."""
+    out = []
+    mine = [p["code"] for p in sorted(pos, key=lambda p: -(p["value"] or 0))]
+    watch = [r["code"] for r in db.q("SELECT code FROM funds WHERE watched=1 AND is_demo=0 ORDER BY IFNULL(star,0) DESC, code")]
+    pool = list(dict.fromkeys(mine + watch))
+    if pool:
+        out.append((f"{pool[0]} ne durumda", "fonunun son durumu"))
+        moves = [(c, db.change_pct(c, 1)) for c in pool[:8]]
+        moves = [m for m in moves if m[1] is not None]
+        if moves:
+            c, ch = max(moves, key=lambda m: abs(m[1]))
+            out.append((f"{c} neden {'düştü' if ch < 0 else 'yükseldi'}", "bugünkü hareket"))
+    if mine:
+        out.append(("Portföyüm ne kadar riskli", "portföyünü açıkla"))
+    if pool:
+        out.append((f"T+n ne demek, {pool[-1] if len(pool) > 1 else pool[0]} valörü ne", "valör"))
+    out += [("DHS fonu yarın düşecek diyorlar", "iddia sorgula"), ("en riskli fon türü nedir", "fon türleri"),
+            ("ters repo nedir", "terim"), ("tasfiye ne demek", "tasfiye"),
+            ("fon yatırımına yeni başlıyorum nelere bakmalıyım", "yeni başlıyorum")]
+    return out[:9]
 
 
 # ------------------------------------------------------------------ Sanal portföy
@@ -679,7 +739,8 @@ def portfoy():
     yon = "SAT" if request.args.get("yon") == "SAT" else "AL"
     avail = {h["code"]: round(h["available_units"], 6) for h in state["holdings"]}
     prisk = analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in state["holdings"]])
-    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail, prisk=prisk,
+    gecmis = analiz.portfoy_gecmisi(owner_id())
+    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail, prisk=prisk, gecmis=gecmis,
                            summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo)
 
 
@@ -1471,6 +1532,26 @@ def karsilastir():
     rows, notes = analiz.karsilastir(codes) if codes else ([], [])
     radar = [dict(r) for r in db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, code LIMIT 40")]
     return render_template("karsilastir.html", rows=rows, notes=notes, codes=codes, radar=radar)
+
+
+# ------------------------------------------------------------------ Uygulama olarak yükleme (PWA)
+def _static_dir():
+    return app.static_folder or os.path.dirname(os.path.abspath(__file__))
+
+
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    from flask import send_from_directory
+    return send_from_directory(_static_dir(), "manifest.webmanifest", mimetype="application/manifest+json")
+
+
+@app.get("/sw.js")
+def pwa_sw():
+    from flask import send_from_directory
+    r = send_from_directory(_static_dir(), "sw.js", mimetype="application/javascript")
+    r.headers["Cache-Control"] = "no-cache"
+    r.headers["Service-Worker-Allowed"] = "/"
+    return r
 
 
 @app.route("/hakkinda")

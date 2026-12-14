@@ -9,21 +9,30 @@
     <input id="soru" name="soru" value="{{ soru }}" placeholder="Örn: DHS fonu yarın düşecek diyorlar / valör ne demek?" autofocus>
     <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn">Sor</button>
-      <a class="btn ghost sm" href="?soru=DHS fonu yarın düşecek diyorlar">Örnek: iddia sorgula</a>
-      <a class="btn ghost sm" href="?soru=valör ne demek">Örnek: terim açıklat</a>
-      <a class="btn ghost sm" href="?soru=ZPC ne durumda">Örnek: fonun son durumu</a>
-      <a class="btn ghost sm" href="?soru=GMA nasıl bir fon">Örnek: fon hakkında bilgi</a>
-      <a class="btn ghost sm" href="?soru=tasfiye ne demek">Örnek: tasfiye nedir</a>
-      <a class="btn ghost sm" href="?soru=T%2Bn ne demek, ZPC valörü ne">Örnek: T+n ve fonun valörü</a>
-      <a class="btn ghost sm" href="?soru=en riskli fon türü nedir">Örnek: en riskli fon türü</a>
-      <a class="btn ghost sm" href="?soru=ters repo nedir">Örnek: ters repo nedir</a>
-      <a class="btn ghost sm" href="?soru=fon yatırımına yeni başlıyorum nelere bakmalıyım">Örnek: yeni başlıyorum</a>
+      {% for q, lbl in ornekler %}<a class="btn ghost sm" href="?soru={{ q|urlencode }}" title="{{ q }}">{{ q[:1]|upper ~ q[1:] }}</a>{% endfor %}
     </div>
   </form>
 </div>
 
 {% if res %}
   {% for w in res.warnings %}<div class="notice">{{ w }}</div>{% endfor %}
+  {% if res.portfoy %}
+    {% if res.portfoy.empty %}<div class="card" style="border-left:4px solid var(--ai)"><div class="meta"><span class="chip ai">Portföyün</span></div>Henüz bir fonun yok. Sanal portföyde fon aldığında{% if not guest %} ya da banka fonlarını yüklediğinde{% endif %} portföyünün riskini burada açıklarım.</div>
+    {% else %}{% set prisk = res.portfoy %}
+      <div class="card" style="border-left:4px solid var(--ai)"><div class="meta"><span class="chip ai">Portföyün</span><span>{{ prisk.n }} fon{% if not guest %} · banka + sanal{% endif %} · gerçek fiyatlarla</span></div>
+        <p style="margin:6px 0 0">Portföyünün ortalama risk değeri <b>{{ (prisk.avg_risk|round(1))|string|replace('.', ',') if prisk.avg_risk else '—' }}/7</b>{% if prisk.hist and prisk.hist.vol is not none %}, yıllık dalgalanması <b>%{{ (prisk.hist.vol|round(1))|string|replace('.', ',') }}</b>{% endif %}. En büyük payın <b>{{ prisk.big.code }}</b> (%{{ (prisk.big.w * 100)|round|int }}, {{ prisk.big.tur|lower }}).</p></div>
+      {% include "_portfoy_risk.html" %}
+    {% endif %}
+  {% endif %}
+  {% for c, G in (res.neden or []) %}{% if G %}
+    <div class="card" style="border-left:4px solid var(--ai)">
+      <div class="meta"><span class="chip ai">{{ c }} bugün</span><span>{{ G.date[8:10] }}.{{ G.date[5:7] }}.{{ G.date[:4] }} fiyatı, bir önceki işlem gününe göre</span></div>
+      <p style="margin:6px 0"><b class="{{ 'up' if G.pct >= 0 else 'down' }}">{{ G.pct|pct }}</b> {{ 'yükseldi' if G.pct >= 0 else 'düştü' }}. {% if G.olagan %}{{ G.olagan[1] }}{% endif %}</p>
+      <p class="note" style="margin:0"><b>Olası etkenler ({{ G.tur|lower }}):</b> {{ G.driver }}</p>
+      {% if G.news %}<div class="mini" style="font-weight:700;margin-top:8px">Bu fonla ilgili son 7 gün</div>{% for n in G.news %}<div class="tnews"><span class="chip {{ n.source_type }}">{{ SOURCE_LABELS[n.source_type] }}</span> {{ (n.title or n.content)[:100] }}</div>{% endfor %}{% endif %}
+      <p class="mini" style="margin:8px 0 0">Bir fiyat hareketinin kesin nedeni bilinemez; MERCEK tahmin yapmaz. <a href="{{ url_for('fon', code=c) }}">Fon sayfasında ayrıntılar →</a></p>
+    </div>
+  {% endif %}{% endfor %}
   {% for g in res.glossary %}
     <div class="card" style="border-left:4px solid var(--ai)"><div class="meta"><span class="chip ai">Terim</span><b>{{ g.term[:1]|upper ~ g.term[1:] }}</b></div>{{ g.text }}</div>
   {% endfor %}

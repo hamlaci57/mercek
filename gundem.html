@@ -6,17 +6,21 @@
 <div class="side">
   <div>
     <div class="filters">
-      <a href="{{ url_for('gundem', fon=fon, sira=sira) }}" class="{{ 'on' if not tur }}">Tümü</a>
+      <a href="{{ url_for('gundem', fon=fon, sira=sira, benim='1' if benim else None) }}" class="{{ 'on' if not tur }}">Tümü</a>
       {% for k in ['resmi','haber','kullanici','ai'] %}
-        <a href="{{ url_for('gundem', tur=k, fon=fon, sira=sira) }}" class="{{ 'on' if tur==k }}">{{ SOURCE_LABELS[k] }} ({{ counts.get(k,0) }})</a>
+        <a href="{{ url_for('gundem', tur=k, fon=fon, sira=sira, benim='1' if benim else None) }}" class="{{ 'on' if tur==k }}">{{ SOURCE_LABELS[k] }} ({{ counts.get(k,0) }})</a>
       {% endfor %}
     </div>
+    <div class="row" style="margin:-4px 0 12px;justify-content:flex-start;gap:8px;flex-wrap:wrap">
+      <a class="benimtog {{ 'on' if benim }}" href="{{ url_for('gundem', tur=tur, sira=sira, benim=None if benim else '1') }}"><span class="sw"><i></i></span>Sadece benim fonlarım{% if my_codes %} <span class="mini">({{ my_codes|join(', ') }})</span>{% endif %}</a>
+    </div>
+    {% if benim and not my_codes %}<div class="notice" style="margin-bottom:12px">Henüz bir fonun yok. Sanal portföyde fon aldığında{% if not guest %} ya da banka fonlarını yüklediğinde{% endif %} burada yalnızca onlarla ilgili haberler görünür.</div>{% endif %}
     <div class="row" style="margin:-6px 0 14px;justify-content:flex-start;gap:8px;flex-wrap:wrap">
       <form class="inline" method="post" action="{{ url_for('haberler_guncelle') }}"><button class="btn sm" onclick="this.textContent='Haberler alınıyor…'">↻ Haberleri güncelle</button></form>
       <span class="mini">Son: {{ haber_son or 'henüz yok' }} · Kaynaklar: AA, Bloomberg HT, Habertürk, Dünya (RSS) ·</span>
       <span class="mini">Sırala:</span>
-      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='yeni') }}" style="{{ 'background:#195a44;color:#fff' if sira!='eski' }}">Yeniden eskiye</a>
-      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='eski') }}" style="{{ 'background:#195a44;color:#fff' if sira=='eski' }}">Eskiden yeniye</a>
+      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='yeni', benim='1' if benim else None) }}" style="{{ 'background:#195a44;color:#fff' if sira!='eski' }}">Yeniden eskiye</a>
+      <a class="pill" href="{{ url_for('gundem', tur=tur, fon=fon, sira='eski', benim='1' if benim else None) }}" style="{{ 'background:#195a44;color:#fff' if sira=='eski' }}">Eskiden yeniye</a>
     </div>
     {% if fon %}<p class="note">Filtre: <b>{{ fon }}</b> · <a href="{{ url_for('gundem', tur=tur) }}">kaldır</a></p>{% endif %}
     {% for it in items %}{% include "_item.html" %}{% else %}

@@ -204,3 +204,73 @@ def karsilastir(codes):
             fast = min(ok, key=lambda x: x["sv"])
             notes.append(f"Satışta parası en hızlı hesaba geçen: {fast['code']} (T+{fast['sv']}).")
     return out, notes
+
+
+def portfoy_gecmisi(owner):
+    """Sanal portföyün günlük toplam değeri (nakit + bekleyen alım + fonlar), ilk emirden bugüne."""
+    orders = [dict(o) for o in db.q("SELECT * FROM orders WHERE status!='IPTAL' AND COALESCE(owner,'me')=? ORDER BY id",
+                                    (owner,))]
+    if not orders:
+        return []
+    start = min(o["order_date"] for o in orders)
+    codes = sorted({o["fund_code"] for o in orders})
+    px = {c: _prices(c) for c in codes}
+    dates = sorted({d for c in codes for d, _ in px[c] if d >= start} | {start})
+    out = []
+    idx = {c: 0 for c in codes}
+    last = {c: None for c in codes}
+    for d in dates:
+        for c in codes:
+            s = px[c]
+            while idx[c] < len(s) and s[idx[c]][0] <= d:
+                last[c] = s[idx[c]][1]
+                idx[c] += 1
+        cash, pending, units = db.START_CASH, 0.0, {}
+        for o in orders:
+            c = o["fund_code"]
+            if o["side"] == "AL":
+                if o["order_date"] > d:
+                    continue
+                cash -= o["amount"]
+                if o["status"] == "GERCEKLESTI" and (o["exec_date"] or "") <= d:
+                    units[c] = units.get(c, 0) + o["units"]
+                else:
+                    pending += o["amount"]
+            elif o["status"] == "GERCEKLESTI" and (o["exec_date"] or "") <= d:
+                units[c] = units.get(c, 0) - o["units"]
+                cash += o["units"] * o["exec_price"]
+        val = sum(u * (last[c] or 0) for c, u in units.items() if u > 1e-9)
+        out.append({"date": d, "total": cash + pending + val})
+    return out
+
+
+def gunun_ozeti(positions, owner):
+    """Ana sayfa 'Bugün portföyünde ne oldu?' kutusu. positions: [{'code','value','src'}] (banka + sanal)."""
+    pos = [p for p in positions if (p.get("value") or 0) > 0]
+    if not pos:
+        return None
+    total = sum(p["value"] for p in pos)
+    movers, wsum, tl = [], 0.0, 0.0
+    for p in pos:
+        rows = db.q("SELECT date, price FROM prices WHERE fund_code=? AND price>0 ORDER BY date DESC LIMIT 2", (p["code"],))
+        if len(rows) < 2:
+            continue
+        ch = rows[0]["price"] / rows[1]["price"] - 1
+        prev_val = p["value"] / (1 + ch)
+        tl += p["value"] - prev_val
+        wsum += prev_val
+        movers.append({"code": p["code"], "pct": ch * 100, "src": p.get("src", ""), "date": rows[0]["date"]})
+    if not movers:
+        return None
+    merged = {}
+    for m in movers:
+        merged.setdefault(m["code"], m)
+    movers = sorted(merged.values(), key=lambda m: m["pct"])
+    codes = [m["code"] for m in movers]
+    ph = ",".join("?" * len(codes))
+    resmi = db.q(f"SELECT COUNT(*) c FROM items WHERE source_type='resmi' AND fund_code IN ({ph}) "
+                 f"AND published_at>=date('now','-1 day')", codes, one=True)["c"]
+    unread = db.q("SELECT COUNT(*) c FROM notifications WHERE owner=? AND read=0", (owner,), one=True)["c"]
+    return {"total": total, "tl": tl, "pct": (tl / wsum * 100) if wsum else 0, "n": len(movers),
+            "up": [m for m in reversed(movers) if m["pct"] > 0][:2], "down": [m for m in movers if m["pct"] < 0][:2],
+            "date": max(m["date"] for m in movers), "resmi": resmi, "unread": unread}

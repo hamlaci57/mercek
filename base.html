@@ -19,10 +19,18 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
+<script>try{var t=localStorage.getItem('mercek_tema');if(t==='dark'||(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}MERCEK{% endblock %} · mercek</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='logo.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="manifest" href="{{ url_for('pwa_manifest') }}">
+<meta name="theme-color" content="#20543f">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='ikon-apple.png') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MERCEK">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 <div class="layout">
@@ -47,6 +55,7 @@
       <div class="topright">
         <div class="status" title="Fiyat verisinin durumu"><span class="d {{ 'ok' if data_status.real }}"></span>{{ 'Güncelleniyor…' if auto_running else data_status.text }}
           {% if not guest %}<form class="inline" method="post" action="{{ url_for('guncelle') }}"><button class="refresh" title="Fiyatları ve haberleri şimdi güncelle">↻</button></form>{% endif %}</div>
+        <button type="button" class="themebtn" id="themebtn" title="Karanlık / aydınlık mod">☾</button>
         <div class="bellwrap">
           <button type="button" class="bell" id="bellbtn" title="Bildirimler">{{ icon('bell') }}{% if notif.unread %}<span class="bdg">{{ notif.unread }}</span>{% endif %}</button>
           <div class="bellmenu" id="bellmenu">
@@ -84,7 +93,15 @@
   </div>
 </aside>
 <script src="{{ url_for('static', filename='kenar.js') }}"></script>
+<script src="{{ url_for('static', filename='grafik.js') }}"></script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('{{ url_for('pwa_sw') }}').catch(() => {})); }</script>
 <script>
+(function(){ const t=document.getElementById('themebtn'), H=document.documentElement; if(!t) return;
+  const set=()=>{ t.textContent = H.getAttribute('data-theme')==='dark' ? '☀' : '☾'; }; set();
+  t.onclick=()=>{ const d = H.getAttribute('data-theme')==='dark'; if(d) H.removeAttribute('data-theme'); else H.setAttribute('data-theme','dark');
+    try{ localStorage.setItem('mercek_tema', d ? 'light' : 'dark'); }catch(e){} set();
+    const m=document.querySelector('meta[name=theme-color]'); if(m) m.setAttribute('content', d ? '#20543f' : '#0f1613'); };
+})();
 (function(){ const b=document.getElementById('bellbtn'), m=document.getElementById('bellmenu'); if(!b) return;
   b.onclick=e=>{ e.stopPropagation(); const o=m.classList.toggle('open');
     if(o && b.querySelector('.bdg')){ fetch('{{ url_for('bildirim_okundu') }}',{method:'POST'}).then(()=>{ const d=b.querySelector('.bdg'); if(d) d.remove(); }); } };

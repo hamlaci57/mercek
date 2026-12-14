@@ -87,6 +87,16 @@
       <form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=f.code) }}"><button class="btn">☆ Takibe al ve dene</button></form>{% endif %}
       <p class="note" style="margin-top:10px">Gerçek para kullanılmaz. Emir, fonun valör kuralına göre gerçekleşir.</p>
     </div>
+    {% if hist|length > 5 %}
+    <div class="card tint-lime" id="gecmiskart">
+      <h3 style="margin-top:0">⏪ Geçmişte alsaydım?</h3>
+      <label>Tutar (TL)</label><input id="gtutar" type="number" min="1" step="any" value="10000">
+      <div class="quick" id="gdonem"></div>
+      <label style="margin-top:8px">ya da tarih seç</label><input id="gtarih" type="date" min="{{ hist[0][0] }}" max="{{ hist[-1][0] }}">
+      <div class="gsonuc" id="gsonuc"></div>
+      <p class="mini" style="margin-bottom:0">Gerçek TEFAS fiyatlarıyla hesaplanır; valör, vergi ve kesintiler dahil değildir. Geçmiş getiri geleceğin garantisi değildir.</p>
+    </div>
+    {% endif %}
     <div class="card tint-lav">
       <div class="row"><h3 style="margin:0">🔔 Uyarı kur</h3><span class="chip ai">Premium</span></div>
       <p class="mini" style="margin:6px 0 10px">Koşul gerçekleşince sağ üstteki zilde bildirim görürsün. Prototipte ücretsiz açık.</p>
@@ -121,6 +131,32 @@
 {% block scripts %}
 <script>
 const S = {{ series|tojson }};
+const HIST = {{ hist|tojson }};
+(function(){
+  const box = document.getElementById('gecmiskart'); if (!box || HIST.length < 6) return;
+  const last = HIST[HIST.length - 1], first = HIST[0];
+  const tl = v => v.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const back = (days) => { const d = new Date(last[0]); d.setDate(d.getDate() - days); return d.toISOString().slice(0, 10); };
+  const opts = [['1 hafta', 7], ['1 ay', 30], ['3 ay', 91], ['6 ay', 182], ['1 yıl', 365]].filter(o => back(o[1]) >= first[0]);
+  opts.push(['En eski (' + first[0].split('-').reverse().join('.') + ')', null]);
+  const q = document.getElementById('gdonem'), t = document.getElementById('gtarih'), a = document.getElementById('gtutar'), out = document.getElementById('gsonuc');
+  function calc(date) {
+    let i = HIST.findIndex(h => h[0] >= date); if (i < 0) i = 0;
+    const [d0, p0] = HIST[i], amt = parseFloat(a.value) || 0, units = amt / p0, now = units * last[1], diff = now - amt, pct = (last[1] / p0 - 1) * 100;
+    out.innerHTML = `<div class="mini">${d0.split('-').reverse().join('.')} fiyatı ₺${p0.toFixed(6).replace('.', ',')} → ${tl(units)} pay</div>` +
+      `<div class="gbig ${diff >= 0 ? 'up' : 'down'}">₺${tl(now)}</div>` +
+      `<div class="${diff >= 0 ? 'up' : 'down'}" style="font-weight:700">${diff >= 0 ? '+' : '−'}₺${tl(Math.abs(diff))} (${(pct >= 0 ? '+' : '') + pct.toFixed(2).replace('.', ',')}%)</div>` +
+      `<div class="mini">${last[0].split('-').reverse().join('.')} fiyatıyla bugünkü değer</div>`;
+    t.value = d0;
+  }
+  let cur = back(30) >= first[0] ? back(30) : first[0];
+  opts.forEach(([lbl, days]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lbl;
+    b.onclick = () => { cur = days ? back(days) : first[0]; q.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); calc(cur); };
+    q.appendChild(b); });
+  t.onchange = () => { if (t.value) { cur = t.value; q.querySelectorAll('button').forEach(x => x.classList.remove('on')); calc(cur); } };
+  a.oninput = () => calc(cur);
+  calc(cur);
+})();
 (function(){
   const svg = document.getElementById('chart'); if(!svg || S.length<2) return;
   const W = svg.clientWidth, H = svg.clientHeight, P = {l:58,r:12,t:12,b:26};
