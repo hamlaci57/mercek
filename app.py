@@ -6,7 +6,7 @@ import io
 import re
 from datetime import datetime
 
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, Response, flash, jsonify, redirect, render_template, request, session, url_for
 
 import db
 import demo_veri
@@ -23,7 +23,7 @@ DEMO = os.environ.get("MERCEK_DEMO") == "1"
 app = Flask(__name__, template_folder=".", static_folder=None)
 
 # Düz paket: sayfa şablonları ve tasarım dosyaları ana klasörde. Yalnızca bu dosyalar dışarı verilir.
-_STATIC_OK = {"style.css", "form.js", "logo.svg", "logo-koyu.svg", "logo-tek-renk.svg"}
+_STATIC_OK = {"style.css", "form.js", "kenar.js", "logo.svg", "logo-koyu.svg", "logo-tek-renk.svg"}
 
 
 @app.route("/static/<path:filename>", endpoint="static")
@@ -171,6 +171,7 @@ def haberler_guncelle():
 # paylas.bat ile açılan internet linkinden gelenler "misafir"dir: siteyi gezip Mercek AI'ya soru sorabilir,
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
 GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static", "fonlarim",
+               "api_kenar", "api_kenar_ara",
                "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
 GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
@@ -301,13 +302,56 @@ def profil():
         if any(f"etiket_{k}" in request.form for k in TAG_COLORS):
             flash("Renk anlamları kaydedildi.", "ok")
         return redirect(url_for("profil"))
+    import banka_pdf
+    if not db.get_setting("ilk_giris"):
+        db.set_setting("ilk_giris", db.today().isoformat())
+    me = owner_id()
+    orders = [dict(o) for o in db.q("SELECT * FROM orders WHERE COALESCE(owner,'me')=? AND status!='IPTAL' "
+                                    "ORDER BY id DESC", (me,))]
+    state = db.portfolio_state(me)
+    bank = banka_pdf.holdings()
     stats = {
         "takip": db.q("SELECT COUNT(*) c FROM funds WHERE watched=1 AND is_demo=0", one=True)["c"],
-        "banka_fon": db.q("SELECT COUNT(DISTINCT fund_code || IFNULL(bank,'')) c FROM bank_tx", one=True)["c"],
-        "emir": db.q("SELECT COUNT(*) c FROM orders", one=True)["c"],
+        "banka_fon": len(bank),
+        "emir": len(orders),
         "yorum": db.q("SELECT COUNT(*) c FROM items WHERE source_type='kullanici' AND is_demo=0", one=True)["c"],
+        "etiket": db.q("SELECT COUNT(*) c FROM funds WHERE star=1 OR color IS NOT NULL", one=True)["c"],
     }
-    return render_template("profil.html", ad=db.get_setting("kullanici_adi"), stats=stats)
+    # Kararlarda kaynak kullanımı
+    n = len(orders)
+    basis = {k: sum(1 for o in orders if k in (o["sources"] or "").split(",")) for k in ["resmi", "haber", "kullanici", "ai"]}
+    no_source = sum(1 for o in orders if not (o["sources"] or "").strip())
+    # Risk ve çeşitlendirme: banka + sanal portföy, değere göre ağırlıklı
+    pos = [(h["code"], h["category"], h["value"] or 0, "Banka") for h in bank] + \
+          [(h["code"], h["category"], h["value"] or 0, "Sanal") for h in state["holdings"]]
+    total = sum(v for _, _, v, _ in pos) or 0
+    risk_w, risk_v, cats = 0.0, 0.0, {}
+    for code, cat, v, _src in pos:
+        r = _risk_of(code)
+        if r and v > 0:
+            risk_w += v
+            risk_v += v * r["level"]
+        cats[cat or "Diğer"] = cats.get(cat or "Diğer", 0) + v
+    avg_risk = round(risk_v / risk_w, 1) if risk_w else None
+    cat_list = sorted(((c, v / total * 100) for c, v in cats.items() if total), key=lambda x: -x[1])
+    risk_txt = None
+    if avg_risk is not None:
+        risk_txt = ("düşük riskli, dalgalanması az fonlara" if avg_risk < 3 else
+                    "orta riskli fonlara" if avg_risk < 5.5 else "yüksek riskli, dalgalanması güçlü fonlara")
+    steps = [
+        ("Bir fonu takibe al", stats["takip"] > 0, url_for("fonlar")),
+        ("Bir fona yıldız ya da renk etiketi ver", stats["etiket"] > 0, url_for("fonlar")),
+        ("Banka fonlarını yükle", stats["banka_fon"] > 0, url_for("fonlarim")),
+        ("İlk sanal emrini ver", n > 0, url_for("portfoy")),
+        ("Bir kararda resmî açıklamaya dayan", basis["resmi"] > 0, url_for("gundem")),
+        ("Bir sanal satış yap", any(o["side"] == "SAT" for o in orders), url_for("portfoy")),
+        ("En az iki farklı fon türüne yayıl", len(cats) >= 2, url_for("fonlar")),
+    ]
+    return render_template("profil.html", ad=db.get_setting("kullanici_adi"), stats=stats, s=state,
+                           ilk=db.get_setting("ilk_giris"), basis=basis, n_orders=n, no_source=no_source,
+                           avg_risk=avg_risk, risk_txt=risk_txt, cat_list=cat_list[:6], total=total,
+                           bank_total=sum(h["value"] or 0 for h in bank), steps=steps,
+                           son=[o for o in orders if o["note"]][:3])
 
 
 def _tag_of(code):
@@ -366,7 +410,55 @@ def fund_card(f):
     f["change"] = db.change_pct(f["code"], 1)
     f["m1"] = db.change_pct(f["code"], 21)
     f["pulse"] = db.opinion_pulse(f["code"])
+    f["bv"], f["sv"] = valor_of(f["code"])
     return f
+
+
+def valor_of(code):
+    """Fonun alım ve satım valörü (iş günü). Takipteki fonda kayıtlı değer, değilse fon türünden tahmin."""
+    r = db.q("SELECT buy_valor, sell_valor FROM funds WHERE code=?", (code,), one=True)
+    if r and r["buy_valor"] is not None:
+        return int(r["buy_valor"]), int(r["sell_valor"])
+    t = db.q("SELECT title FROM tefas_funds WHERE code=?", (code,), one=True)
+    cat = guess_category(t["title"]) if t else ""
+    return (0, 1) if cat == "Para Piyasası" else (1, 2)
+
+
+# ------------------------------------------------------------------ Kenar paneli (Radar) API
+@app.get("/api/kenar")
+def api_kenar():
+    """Kenar panelinde sabitlenen fonların özet bilgisi. Yalnızca okuma yapar; seçim tarayıcıda (localStorage) tutulur."""
+    codes = [c.strip().upper() for c in (request.args.get("k") or "").split(",") if c.strip()][:12]
+    out = []
+    for c in codes:
+        f = db.q("SELECT code, title, category FROM funds WHERE code=?", (c,), one=True)
+        t = f or db.q("SELECT code, title FROM tefas_funds WHERE code=?", (c,), one=True)
+        if not t:
+            continue
+        cat = (f["category"] if f else None) or guess_category(t["title"])
+        lp = db.latest_price(c)
+        bv, sv = valor_of(c)
+        r = _risk_of(c)
+        out.append({"code": c, "title": t["title"], "category": cat, "sym": sym(cat)[0], "symc": sym(cat)[1],
+                    "price": lp["price"] if lp else None, "date": lp["date"] if lp else None,
+                    "change": db.change_pct(c, 1) if lp else None, "m1": db.change_pct(c, 21) if lp else None,
+                    "risk": r["level"] if r else None, "bv": bv, "sv": sv, "url": url_for("fon", code=c)})
+    radar = [{"code": r["code"], "title": r["title"]} for r in
+             db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, code LIMIT 40")]
+    return jsonify({"items": out, "radar": radar})
+
+
+@app.get("/api/kenar/ara")
+def api_kenar_ara():
+    from toplayicilar import tefas
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return jsonify({"items": []})
+    rows = tefas.search_funds(q, limit=8)
+    if not rows:
+        fq = tefas._fold(q)
+        rows = [r for r in db.q("SELECT code, title FROM funds") if fq in tefas._fold(r["code"] + " " + r["title"])][:8]
+    return jsonify({"items": [{"code": r["code"], "title": r["title"]} for r in rows]})
 
 
 # ------------------------------------------------------------------ Ana sayfa
@@ -558,7 +650,11 @@ def portfoy():
     funds = [dict(f) for f in db.q("SELECT * FROM funds ORDER BY code")]
     pre = request.args.get("fon", "")
     has_demo = db.q("SELECT 1 FROM funds WHERE is_demo=1 LIMIT 1", one=True) is not None
-    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre,
+    for h in state["holdings"]:
+        h["bv"], h["sv"] = valor_of(h["code"])
+    yon = "SAT" if request.args.get("yon") == "SAT" else "AL"
+    avail = {h["code"]: round(h["available_units"], 6) for h in state["holdings"]}
+    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail,
                            summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo)
 
 
@@ -574,7 +670,13 @@ def emir():
         flash("Tutar sayı olmalı.", "err")
         return redirect(url_for("portfoy", fon=code))
     f = db.q("SELECT * FROM funds WHERE code=?", (code,), one=True)
+    if not f:
+        flash("Önce fonu takibe al (Fonları keşfet → ☆ Takibe al).", "err")
+        return redirect(url_for("portfoy"))
     state = db.portfolio_state(owner_id())
+    if side == "SAT" and request.form.get("hepsi") == "1":
+        h = next((h for h in state["holdings"] if h["code"] == code), None)
+        amount = h["available_units"] if h else 0
     if amount <= 0:
         flash("Tutar sıfırdan büyük olmalı.", "err")
         return redirect(url_for("portfoy", fon=code))
@@ -592,9 +694,6 @@ def emir():
     od = db.today()
     valor = f["buy_valor"] if side == "AL" else f["sell_valor"]
     ed = db.add_business_days(od, valor) if valor else od
-    if not f:
-        flash("Önce fonu takibe al.", "err")
-        return redirect(url_for("portfoy"))
     db.run("INSERT INTO orders(fund_code,side,amount,order_date,exec_date,note,sources,owner) VALUES(?,?,?,?,?,?,?,?)",
            (code, side, amount, od.isoformat(), ed.isoformat(), note, sources, owner_id()))
     db.process_pending_orders()

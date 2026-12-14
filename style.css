@@ -260,3 +260,74 @@ tr.bankrow td{background:#f3f6ea;border-bottom:1px solid var(--line);padding:9px
 .mine-row:hover{background:#eef3e6}
 
 .guestbar{background:#eef6ff;border:1px solid #cfe0f5;color:#24476b;border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:14px}
+
+/* ---------- Radarım kenar paneli ---------- */
+.rail{position:fixed;top:0;right:0;height:100vh;width:300px;z-index:40;transform:translateX(100%);transition:transform .25s ease}
+.rail.open{transform:none}
+.railin{height:100%;overflow-y:auto;background:linear-gradient(180deg,#20543f 0,#2c6a4f 210px,#f6f7f0 210px);border-left:1px solid var(--line);padding:18px 16px 24px;box-shadow:-8px 0 24px #0000000f}
+.railtab{position:absolute;left:-42px;top:42%;width:42px;padding:14px 0;border:0;border-radius:14px 0 0 14px;background:linear-gradient(180deg,#d9ef91,#8fcb57);color:#20543f;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:-4px 4px 14px #0000001f}
+.railtab .tx{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;letter-spacing:.5px}
+.railtab .ic{font-size:16px}
+.rail.open .railtab{background:#20543f;color:#d9ef91}
+.railhead{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:12px}
+.railhead b{font-size:20px;letter-spacing:-.6px;display:block}.railhead span{font-size:11.5px;color:#cfe3c4}
+.railhead button{border:0;background:#ffffff26;color:#fff;width:32px;height:32px;border-radius:10px;font-size:20px;cursor:pointer}
+.railsearch{position:relative;margin-bottom:14px}
+.railsearch input{width:100%;border:0;border-radius:12px;padding:10px 12px;background:#fff;box-shadow:0 2px 10px #0000001a}
+.railres{position:absolute;left:0;right:0;top:44px;background:#fff;border-radius:12px;box-shadow:0 8px 24px #0000002a;z-index:2;max-height:280px;overflow-y:auto}
+.railres:empty{display:none}
+.railres button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;cursor:pointer;border-bottom:1px solid #f0f1eb}
+.railres button:hover{background:var(--lime2)}
+.railres button span{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.railitems{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.rcard{position:relative;min-width:0;border-radius:16px;padding:12px 13px;background:#fff;border:1px solid var(--line);border-left:6px solid #b7a6dc;box-shadow:0 2px 8px #0000000d}
+.rcard.sym-para{border-left-color:#e8c25d}.rcard.sym-hisse{border-left-color:#8fcb57}.rcard.sym-altin{border-left-color:#eea040}.rcard.sym-borc{border-left-color:#5f8fd6}
+.rcard.up{background:linear-gradient(135deg,#fff 55%,#e3f4e9)}.rcard.down{background:linear-gradient(135deg,#fff 55%,#fbe7e6)}
+.rcard a{color:var(--ink);display:block}.rcard a:hover{text-decoration:none}
+.rcard .rx{position:absolute;right:6px;top:6px;border:0;background:none;color:#9aa69c;font-size:17px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:8px}
+.rcard .rx:hover{background:#0000000d;color:var(--red)}
+.rtop{display:flex;align-items:center;gap:8px;padding-right:20px}
+.rtop b{font-size:16px}.rsym{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--lav);font-size:13px;color:var(--green);font-weight:800}
+.rcard.sym-para .rsym{background:#fff1cd}.rcard.sym-hisse .rsym{background:#e5eed2}.rcard.sym-altin .rsym{background:#fde8c4}.rcard.sym-borc .rsym{background:#e4ecf9}
+.rchg{margin-left:auto;font-weight:800;font-size:13px}.rcard.up .rchg{color:var(--up)}.rcard.down .rchg{color:var(--red)}
+.rname{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0 6px}
+.rprice{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}.rprice span{font-weight:400;font-size:11px;color:var(--mut);margin-left:6px}
+.rmeta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px}
+.rk{display:inline-flex;align-items:center;gap:2px}.rk i{width:9px;height:7px;border-radius:2px;opacity:.3}.rk i.on{opacity:1;transform:scaleY(1.5)}
+.rk .r1{background:#2e9e6b}.rk .r2{background:#62b46a}.rk .r3{background:#a5c95a}.rk .r4{background:#e6c34a}.rk .r5{background:#eea040}.rk .r6{background:#e1713c}.rk .r7{background:#c9403f}
+.rk em{font-style:normal;color:var(--mut);margin-left:4px}.rk.none{color:var(--mut)}
+.rval{background:#f0eafb;color:#65518f;border-radius:50px;padding:2px 8px;font-weight:700}
+.rm1{font-size:11.5px;color:var(--mut);margin-top:4px}.rm1 .up{color:var(--up)}.rm1 .down{color:var(--red)}
+.railempty{background:#fff;border-radius:14px;padding:16px;font-size:12.5px;color:var(--mut);text-align:center;border:1px dashed #cdd6c3}
+.railradar{margin-top:16px}.railradar .lbl{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.railchips{display:flex;flex-wrap:wrap;gap:6px}
+.railchips button{border:0;border-radius:50px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;background:var(--lime2);color:var(--green)}
+.railchips button:nth-child(3n+2){background:#f0eafb;color:#65518f}.railchips button:nth-child(3n){background:#fff2d5;color:#8a5a12}
+.railchips button:hover{filter:brightness(.95)}
+.railfoot{font-size:10.5px;color:#9aa69c;margin-top:16px}
+@media(min-width:1280px){body.rail-open .layout{margin-right:300px}}
+@media(max-width:760px){.rail{width:86vw}.railtab{top:auto;bottom:110px;width:36px;left:-36px;padding:10px 0}.railtab .tx{display:none}}
+
+/* ---------- sanal portföy emir alanı ---------- */
+.valor{display:inline-block;font-size:10.5px;font-weight:700;background:#f0eafb;color:#65518f;border-radius:50px;padding:1px 7px;margin-top:3px;white-space:nowrap}
+.btn.buy{background:#21805d}.btn.sell{background:#a33c45}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#eef1e8;border-radius:12px;padding:4px;gap:4px;margin:6px 0 4px}
+.seg button{border:0;border-radius:9px;padding:8px;font-weight:800;cursor:pointer;background:none;color:var(--mut)}
+.seg button.on[data-y=AL]{background:#21805d;color:#fff}.seg button.on[data-y=SAT]{background:#a33c45;color:#fff}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quick button{border:1px solid var(--line);background:#fff;border-radius:50px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;color:var(--green)}
+.quick button.all{border-color:#e6b8bb;color:var(--red)}
+.quick button.on{background:var(--green);border-color:var(--green);color:#fff}.quick button.all.on{background:var(--red);border-color:var(--red)}
+.quick button:disabled{opacity:.4;cursor:default}
+
+/* ---------- profil ---------- */
+.profhero{align-items:center}
+.bigav{width:78px;height:78px;border-radius:24px;background:var(--lime);color:var(--green2);display:grid;place-items:center;font-size:30px;font-weight:900;flex-shrink:0}
+.ring{--p:0;width:128px;height:128px;border-radius:50%;flex-shrink:0;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,#20543f 79%,transparent 80% 100%),conic-gradient(#d9ef91 calc(var(--p)*1%),#3d7159 0)}
+.ring b{font-size:26px;color:#fff;line-height:1}.ring span{font-size:11px;color:#cfe3c4}
+.jstep{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;color:var(--ink);font-size:13.5px;background:#ffffffa6;margin-bottom:6px}
+.jstep:hover{text-decoration:none;background:#fff}
+.jstep .n{width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #c9d8ae;display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--mut);flex-shrink:0}
+.jstep.done{color:var(--green);font-weight:700}.jstep.done .n{background:var(--green);border-color:var(--green);color:var(--lime)}
+.decision{border-left:3px solid var(--lime);padding:6px 10px;margin-top:8px;background:#fafbf6;border-radius:0 10px 10px 0;font-size:13.5px}
+@media(max-width:760px){.profhero{flex-direction:column;align-items:flex-start}.ring{width:96px;height:96px}}

@@ -19,11 +19,13 @@
       <h2>Pozisyonlar</h2>
       {% if s.holdings %}
       <table>
-        <tr><th>Fon</th><th>Kategori</th><th class="n">Pay</th><th class="n">Fiyat</th><th class="n">Değer (TL)</th><th class="n">Getiri</th></tr>
+        <tr><th>Fon</th><th>Kategori</th><th class="n">Pay</th><th class="n">Fiyat</th><th class="n">Değer (TL)</th><th class="n">Getiri</th><th>Emir</th></tr>
         {% for h in s.holdings %}
-        <tr><td><a href="{{ url_for('fon', code=h.code) }}"><b>{{ h.code }}</b></a></td><td>{{ h.category }}</td>
+        <tr><td><a href="{{ url_for('fon', code=h.code) }}"><b>{{ h.code }}</b></a><br><span class="valor" title="Alım valörü / satım valörü (iş günü)">T+{{ h.bv }} / T+{{ h.sv }}</span></td><td>{{ h.category }}</td>
           <td class="n">{{ h.units|tl(2) }}</td><td class="n">{{ h.price|tl(4) }}<br><span class="note">{{ h.price_date }}</span></td>
-          <td class="n">{{ h.value|tl }}</td><td class="n {{ 'up' if h.pl>=0 else 'down' }}">{{ h.pl|tl }}<br>{{ h.pl_pct|pct }}</td></tr>
+          <td class="n">{{ h.value|tl }}</td><td class="n {{ 'up' if h.pl>=0 else 'down' }}">{{ h.pl|tl }}<br>{{ h.pl_pct|pct }}</td>
+          <td style="white-space:nowrap"><a class="btn sm buy" href="{{ url_for('portfoy', fon=h.code) }}#emir" onclick="return emirAc('{{ h.code }}','AL')">Al</a>
+            <a class="btn sm sell" href="{{ url_for('portfoy', fon=h.code, yon='SAT') }}#emir" onclick="return emirAc('{{ h.code }}','SAT')">Sat</a></td></tr>
         {% endfor %}
       </table>
       {% else %}<p class="empty">Henüz gerçekleşmiş pozisyon yok.</p>{% endif %}
@@ -76,17 +78,24 @@
   </div>
 
   <div>
-    <div class="card">
+    <div class="card" id="emir">
       <h2>Sanal emir ver</h2>
+      {% if not funds %}<div class="notice" style="margin-bottom:10px">Listede fon yok. Önce <a href="{{ url_for('fonlar') }}">Fonları keşfet</a> sayfasından bir fon arayıp <b>☆ Takibe al</b>; sonra burada seçebilirsin.</div>{% endif %}
       <form method="post" action="{{ url_for('emir') }}">
         <label>Fon</label>
         <select name="fon" id="fonsec" required>
-          {% for f in funds %}<option value="{{ f.code }}" data-bv="{{ f.buy_valor }}" data-sv="{{ f.sell_valor }}" {{ 'selected' if f.code==pre }}>{{ f.code }} · {{ f.title }}</option>{% endfor %}
+          {% for f in funds %}<option value="{{ f.code }}" data-bv="{{ f.buy_valor }}" data-sv="{{ f.sell_valor }}" {{ 'selected' if f.code==pre }}>{{ f.code }} · T+{{ f.buy_valor }}/T+{{ f.sell_valor }} · {{ f.title }}</option>{% endfor %}
         </select>
         <label>Yön</label>
-        <select name="yon" id="yon"><option value="AL">AL (TL tutarı gir)</option><option value="SAT">SAT (pay adedi gir)</option></select>
+        <div class="seg" id="yonseg">
+          <button type="button" data-y="AL" class="{{ 'on' if yon=='AL' }}">Al</button><button type="button" data-y="SAT" class="{{ 'on' if yon=='SAT' }}">Sat</button>
+        </div>
+        <input type="hidden" name="yon" id="yon" value="{{ yon }}">
+        <input type="hidden" name="hepsi" id="hepsi" value="0">
         <label id="tutarlbl">Tutar (TL)</label>
-        <input name="tutar" type="number" step="any" min="0" required placeholder="20000">
+        <input name="tutar" id="tutar" type="number" step="any" min="0" required placeholder="20000">
+        <div class="quick" id="quick"></div>
+        <p class="mini" id="eldeki" style="margin:4px 0 0"></p>
         <p class="note" id="valorinfo"></p>
         <label>Karar notu (zorunlu)</label>
         <textarea name="not" required placeholder="Bu kararı neden veriyorum?"></textarea>
@@ -110,10 +119,42 @@
 {% endblock %}
 {% block scripts %}
 <script>
-function upd(){ const o=document.querySelector('#fonsec option:checked'); const y=document.getElementById('yon').value;
-  if(!o) return; const v = y==='AL'? o.dataset.bv : o.dataset.sv;
-  document.getElementById('tutarlbl').textContent = y==='AL' ? 'Tutar (TL)' : 'Pay adedi';
-  document.getElementById('valorinfo').textContent = `Valör T+${v}: emir ${v==0?'bugün':v+' iş günü sonra'} açıklanan ilk fiyattan gerçekleşir.`; }
-document.getElementById('fonsec').onchange=upd; document.getElementById('yon').onchange=upd; upd();
+const CASH = {{ s.cash|round(2) }}, AVAIL = {{ avail|tojson }};
+const fonsec = document.getElementById('fonsec'), yon = document.getElementById('yon'), tutar = document.getElementById('tutar'),
+      hepsi = document.getElementById('hepsi'), quick = document.getElementById('quick');
+function trn(x, d){ return Number(x).toLocaleString('tr-TR', {maximumFractionDigits: d}); }
+function upd(){
+  const o = fonsec ? fonsec.querySelector('option:checked') : null; const y = yon.value;
+  document.querySelectorAll('#yonseg button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
+  document.getElementById('tutarlbl').textContent = y === 'AL' ? 'Tutar (TL)' : 'Pay adedi';
+  hepsi.value = '0';
+  const code = o ? o.value : '', av = AVAIL[code] || 0;
+  let opts;
+  if (y === 'AL') {
+    opts = [['%25', CASH * .25], ['%50', CASH * .5], ['Tüm nakit', CASH]];
+    document.getElementById('eldeki').textContent = 'Kullanılabilir sanal nakit: ₺' + trn(CASH, 2);
+  } else {
+    opts = [['%25', av * .25], ['%50', av * .5], ['%75', av * .75], ['Hepsini sat', av, 1]];
+    document.getElementById('eldeki').textContent = av ? ('Satılabilir payın: ' + trn(av, 4) + ' pay') : 'Bu fonda satılabilir payın yok.';
+  }
+  quick.innerHTML = '';
+  opts.forEach(([t, v, all]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.disabled = !(v > 0); if (all) b.className = 'all';
+    b.onclick = () => { tutar.value = y === 'AL' ? (Math.floor(v * 100) / 100) : (Math.floor(v * 1e6) / 1e6);
+      hepsi.value = all ? '1' : '0'; quick.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+    quick.appendChild(b); });
+  if (o) { const v = y === 'AL' ? o.dataset.bv : o.dataset.sv;
+    document.getElementById('valorinfo').textContent = `Valör T+${v}: emir ${v == 0 ? 'bugün' : v + ' iş günü sonra'} açıklanan ilk fiyattan gerçekleşir.`; }
+}
+tutar.addEventListener('input', () => { hepsi.value = '0'; quick.querySelectorAll('button').forEach(x => x.classList.remove('on')); });
+document.querySelectorAll('#yonseg button').forEach(b => b.onclick = () => { yon.value = b.dataset.y; tutar.value = ''; upd(); });
+if (fonsec) fonsec.onchange = upd;
+function emirAc(code, y){
+  if (!fonsec) return true;
+  fonsec.value = code; yon.value = y; tutar.value = ''; upd();
+  document.getElementById('emir').scrollIntoView({behavior: 'smooth', block: 'start'});
+  setTimeout(() => tutar.focus(), 300); return false;
+}
+upd();
 </script>
 {% endblock %}

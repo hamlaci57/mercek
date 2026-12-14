@@ -1,38 +1,92 @@
 {% extends "base.html" %}
 {% block title %}Profil{% endblock %}
 {% block h1 %}Profilim{% endblock %}
-{% block sub %}Adını değiştir, kullanım özetini gör.{% endblock %}
+{% block sub %}Yatırım alışkanlıklarını ve öğrenme yolculuğunu tek yerde gör.{% endblock %}
 {% block content %}
+{% set done = steps|selectattr(1)|list|length %}
+<section class="hero compact profhero">
+  <div style="display:flex;gap:18px;align-items:center">
+    <span class="bigav">{{ user_initials }}</span>
+    <div>
+      <span class="pill">YATIRIM KÂŞİFİ</span>
+      <h2 style="margin:8px 0 4px">{{ ad or 'Adını yaz' }}</h2>
+      <p style="margin:0">MERCEK'te {{ ilk[8:10] ~ '.' ~ ilk[5:7] ~ '.' ~ ilk[:4] if ilk else 'bugünden' }} itibarıyla · Öğrenme yolculuğu {{ done }}/{{ steps|length }}</p>
+    </div>
+  </div>
+  <div class="ring" style="--p:{{ (done / steps|length * 100)|round|int }}"><b>%{{ (done / steps|length * 100)|round|int }}</b><span>tamamlandı</span></div>
+</section>
+
+<div class="stats s4">
+  <div class="stat"><span class="k">Sanal portföy değeri</span><span class="v">₺{{ s.total|tl }}</span></div>
+  <div class="stat"><span class="k">Sanal getiri</span><span class="v {{ 'up' if s.pl>=0 else 'down' }}">{{ s.pl_pct|pct }}</span></div>
+  <div class="stat"><span class="k">Takip ettiğin fon</span><span class="v">{{ stats.takip }}</span></div>
+  <div class="stat"><span class="k">Verdiğin sanal karar</span><span class="v">{{ n_orders }}</span></div>
+</div>
+
 <div class="side">
-  <section class="card">
-    <div style="display:flex;gap:16px;align-items:center">
-      <span class="userchip" style="padding:0;border:0"><span class="av" style="width:64px;height:64px;font-size:24px">{{ user_initials }}</span></span>
-      <div><h2 style="margin:0">{{ ad }}</h2><div class="mini">Yerel kullanıcı · şifre gerekmez</div></div>
-    </div>
-    <form method="post" style="margin-top:16px">
-      <label>Adın</label>
-      <div class="searchbar"><input name="ad" value="{{ ad }}" maxlength="40" required><button class="btn">Kaydet</button></div>
-    </form>
-    <div class="stats s4" style="margin-top:18px">
-      <div class="stat"><span class="k">Takip ettiğin fon</span><span class="v">{{ stats.takip }}</span></div>
-      <div class="stat"><span class="k">Bankadaki fon kaydı</span><span class="v">{{ stats.banka_fon }}</span></div>
-      <div class="stat"><span class="k">Sanal emir</span><span class="v">{{ stats.emir }}</span></div>
-      <div class="stat"><span class="k">Eklediğin yorum</span><span class="v">{{ stats.yorum }}</span></div>
-    </div>
-  </section>
   <div>
-  <section class="card">
-    <h3>Renk etiketlerinin anlamı</h3>
-    <form method="post">
-      {% for k, v in TAGS.items() %}<div class="row" style="gap:10px;margin-bottom:8px"><span class="tdot" style="background:{{ v.hex }};opacity:1;width:16px;height:16px;flex-shrink:0"></span><input name="etiket_{{ k }}" value="{{ v.ad }}" maxlength="30"></div>{% endfor %}
-      <button class="btn sm">Kaydet</button>
-    </form>
-    <p class="mini" style="margin-bottom:0">Fonlara fon sayfasından ya da Fonları keşfet'teki kutulardan ☆ yıldız ve renk verebilirsin. Yıldızlılar her listenin en üstünde durur.</p>
-  </section>
-  <section class="card tint-lav">
-    <h3>Neden şifre yok?</h3>
-    <p class="note" style="margin:0">MERCEK bu prototipte yalnızca senin bilgisayarında çalışıyor ve verilerin dışarı çıkmıyor. Üretim sürümünde üyelik, şifre ve iki adımlı doğrulama olacak; kişisel finans verisi için bu zorunlu.</p>
-  </section>
+    <section class="card">
+      <div class="cardhead"><h3>Risk aynası</h3><span class="mini">Banka + sanal portföy, değere göre ağırlıklı</span></div>
+      {% if avg_risk %}
+        <p style="margin:6px 0 10px">Paranın çoğu <b>{{ risk_txt }}</b> duruyor. Ortalama risk değerin <b>{{ avg_risk|string|replace('.', ',') }} / 7</b>.</p>
+        <div class="riskm"><div class="riskbar">{% for i in range(1, 8) %}<i class="r{{ i }} {{ 'on' if i == avg_risk|round|int }} {{ 'past' if i < avg_risk|round|int }}">{{ i }}</i>{% endfor %}</div>
+        <div class="row mini" style="margin-top:4px"><span>Düşük risk</span><span>Yüksek risk</span></div></div>
+        <h3 style="margin-top:18px">Fon türlerine dağılım</h3>
+        {% for c, p in cat_list %}
+          <div class="row" style="font-size:13px;margin-top:8px"><span>{{ c }}</span><b>%{{ p|round|int }}</b></div>
+          <div class="bar"><i style="width:{{ p }}%"></i></div>
+        {% endfor %}
+        <p class="mini" style="margin-bottom:0">Bu bir değerlendirme ya da öneri değildir; sadece elindeki fonların tablosudur. Hangi riskin sana uygun olduğu yaşına, birikimine ve paraya ne zaman ihtiyaç duyacağına bağlıdır.</p>
+      {% else %}
+        <div class="empty"><i>◐</i>Henüz fonun yok. Banka fonlarını yüklediğinde ya da sanal portföyde fon aldığında risk dağılımın burada görünür.</div>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="cardhead"><h3>Kararlarını neye dayandırıyorsun?</h3><span class="mini">{{ n_orders }} sanal karar</span></div>
+      {% if n_orders %}
+        {% for k in ['resmi','haber','kullanici','ai'] %}
+          <div class="row" style="font-size:13px;margin-top:8px"><span class="chip {{ k }}">{{ SOURCE_LABELS[k] }}</span><b>{{ basis[k] }}</b></div>
+          <div class="bar"><i style="width:{{ (basis[k] / n_orders * 100)|round }}%"></i></div>
+        {% endfor %}
+        {% if no_source %}<p class="note" style="margin-bottom:0">{{ no_source }} kararında hiçbir kaynak işaretlemedin. Bir sonraki kararda önce resmî açıklamalara bakmayı dene.</p>{% endif %}
+        {% if son %}<h3 style="margin-top:18px">Son karar notların</h3>
+          {% for o in son %}<div class="decision"><span class="mini">{{ o.order_date }} · <b>{{ o.fund_code }}</b> · {{ o.side }}</span><div>“{{ o.note }}”</div></div>{% endfor %}{% endif %}
+      {% else %}
+        <div class="empty"><i>✎</i>Sanal portföyde ilk emrini verdiğinde, kararlarında hangi kaynaklara baktığın burada görünür.<br><a href="{{ url_for('portfoy') }}">Sanal portföye git →</a></div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div>
+    <section class="card tint-lime">
+      <h3>Öğrenme yolculuğu</h3>
+      {% for t, ok, href in steps %}
+        <a class="jstep {{ 'done' if ok }}" href="{{ href }}"><span class="n">{{ '✓' if ok else loop.index }}</span>{{ t }}</a>
+      {% endfor %}
+      <p class="mini" style="margin-bottom:0">Sıralama, puan ya da ödül yok: amaç alışkanlık kazanmak.</p>
+    </section>
+
+    <section class="card">
+      <h3>Adın</h3>
+      <form method="post">
+        <div class="searchbar"><input name="ad" value="{{ ad or '' }}" maxlength="40" required><button class="btn">Kaydet</button></div>
+      </form>
+      <div class="mini" style="margin-top:8px">Bankadaki fon kaydı: {{ stats.banka_fon }}{% if bank_total %} (₺{{ bank_total|tl }}){% endif %} · Eklediğin yorum: {{ stats.yorum }} · Etiketli fon: {{ stats.etiket }}</div>
+    </section>
+
+    <section class="card">
+      <h3>Renk etiketlerinin anlamı</h3>
+      <form method="post">
+        {% for k, v in TAGS.items() %}<div class="row" style="gap:10px;margin-bottom:8px"><span class="tdot" style="background:{{ v.hex }};opacity:1;width:16px;height:16px;flex-shrink:0"></span><input name="etiket_{{ k }}" value="{{ v.ad }}" maxlength="30"></div>{% endfor %}
+        <button class="btn sm">Kaydet</button>
+      </form>
+    </section>
+
+    <section class="card tint-lav">
+      <h3>Neden şifre yok?</h3>
+      <p class="note" style="margin:0">Bu prototip senin bilgisayarında çalışır ve verilerin dışarı çıkmaz; internetteki demo sürümünde ise herkes misafirdir ve kişisel veri tutulmaz. Ürün sürümünde e-posta ile üyelik, şifre ve iki adımlı doğrulama olacak; kişisel finans verisi için bu zorunludur.</p>
+    </section>
   </div>
 </div>
 {% endblock %}

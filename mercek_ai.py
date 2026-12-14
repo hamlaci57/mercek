@@ -29,8 +29,6 @@ PREDICTION_WORDS = ["düşecek", "yükselecek", "artacak", "çıkacak", "alayım
                     "batacak", "uçacak", "patlayacak", "alsam", "satsam", "yükselir mi", "düşer mi", "alınır mı"]
 
 GLOSSARY = {
-    "valör": "Valör, fon alım veya satım emrinin hangi gün fiyatından ve hangi gün gerçekleşeceğini belirleyen süredir. "
-             "Örneğin 'alımda T+1' emrin bir iş günü sonra açıklanan fiyattan gerçekleşeceği anlamına gelir.",
     "tefas": "TEFAS (Türkiye Elektronik Fon Alım Satım Platformu), Takasbank tarafından işletilen ve farklı kurumların "
              "fonlarının tek yerden alınıp satılabildiği platformdur. Fon fiyatları burada yayımlanır.",
     "kap": "KAP (Kamuyu Aydınlatma Platformu), şirketlerin ve fonların yasal bildirimlerini yayımladığı resmî platformdur.",
@@ -68,6 +66,14 @@ def tokens(s):
 
 def _stem(w):
     return w[:5] if len(w) > 5 else w
+
+
+def valor_of(code, title=""):
+    """(alım valörü, satım valörü, kayıtlı mı). Takipteki fonda kayıtlı değer; yoksa fon adından tahmin."""
+    r = db.q("SELECT buy_valor, sell_valor FROM funds WHERE code=?", (code,), one=True)
+    if r and r["buy_valor"] is not None:
+        return int(r["buy_valor"]), int(r["sell_valor"]), True
+    return ((0, 1) if "para piyasas" in norm(title) else (1, 2)) + (False,)
 
 
 def answer(question, guest=False):
@@ -165,6 +171,14 @@ def answer(question, guest=False):
             "perf": fon_profili.performance(c),
         })
         result["fund_cards"][-1]["risk"] = fon_profili.risk_info(c, perf=result["fund_cards"][-1]["perf"])
+        bv, sv, kayitli = valor_of(c, codes.get(c, ""))
+        result["fund_cards"][-1].update({"bv": bv, "sv": sv, "valor_kayitli": kayitli})
+        if any(k in qn for k in ("valör", "valor", "t+")):
+            result["glossary"].append({"term": f"{c} valörü", "text":
+                f"{c} için alım valörü T+{bv}, satım valörü T+{sv}"
+                + (" (sistemde kayıtlı değer). " if kayitli else " (fon türünden tahmin; kesin değer fonun izahnamesinde yazar). ")
+                + f"Yani bugün verilen alım emri {'aynı gün' if bv == 0 else str(bv) + ' iş günü sonra'} açıklanan fiyattan "
+                f"gerçekleşir; satışta para {'aynı gün' if sv == 0 else str(sv) + ' iş günü sonra'} hesaba geçer."})
     groups = result["groups"]
     off_match = [r for s, o, r in scored if r["source_type"] == "resmi" and o > 0]
     claim_hits = [r for s, o, r in scored if r["source_type"] != "resmi" and o > 0]

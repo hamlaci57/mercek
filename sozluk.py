@@ -13,6 +13,13 @@ def norm(s):
 
 # (başlık, [aranacak ifadeler], açıklama)
 TERIMLER = [
+ ("Valör (T+n)", ["t+n", "t + n", "t+0", "t+1", "t+2", "t+3", "t+4", "t+5", "valör", "valor"],
+  "Valör, fon emrinin hangi günün fiyatından gerçekleşeceğini ve paranın ne zaman hesaba geçeceğini gösterir. "
+  "T işlem (emir) günüdür, n ise kaç iş günü sonra olduğudur. T+0: emir aynı gün açıklanan fiyattan gerçekleşir "
+  "(çoğu para piyasası fonunda alım). T+1: bir iş günü sonraki fiyattan gerçekleşir. T+2: satışta para iki iş günü sonra "
+  "hesaba geçer (birçok hisse senedi fonunda). Yabancı varlık içeren fonlarda valör daha uzun olabilir. Hafta sonu ve "
+  "resmî tatiller iş günü sayılmaz. Bir fonun kesin valörü izahnamesinde ve TEFAS'taki fon sayfasında yazar; MERCEK'te "
+  "her fonun yanında \"T+n\" olarak gösterilir."),
  ("Ters repo", ["ters repo", "ters-repo"],
   "Ters repo, bir yatırımcının bir menkul kıymeti (genellikle devlet tahvili) belirli bir tarihte belirli bir fiyattan geri "
   "satma sözüyle satın almasıdır. Ekonomik olarak teminatlı, çok kısa vadeli borç vermek gibidir: para veren taraf faiz "

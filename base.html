@@ -57,6 +57,17 @@
 <nav class="mobilebar">
   {% for ep, label, ic in MAIN if ep != 'gundem' %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ {'anasayfa':'Ana sayfa','fonlar':'Keşfet','fonlarim':'Fonlarım','portfoy':'Sanal','ai':'AI'}[ep] }}</a>{% endfor %}
 </nav>
+<aside id="rail" class="rail" aria-label="Radarım paneli">
+  <button id="railtab" class="railtab" type="button" title="Radarım panelini aç / kapat"><span class="ic">◉</span><span class="tx">Radarım</span></button>
+  <div class="railin">
+    <div class="railhead"><div><b>Radarım</b><span>Sayfa değişse de burada</span></div><button id="railclose" type="button" title="Gizle">›</button></div>
+    <div class="railsearch"><input id="railq" autocomplete="off" placeholder="Fon ara ve sabitle… (ör. TZL)"><div id="railres" class="railres"></div></div>
+    <div id="railitems" class="railitems"></div>
+    <div class="railradar"><div class="lbl">Radarındaki fonlardan sabitle</div><div id="railchips" class="railchips"></div></div>
+    <div class="railfoot">Seçimin yalnızca bu tarayıcıda saklanır. Yatırım tavsiyesi değildir.</div>
+  </div>
+</aside>
+<script src="{{ url_for('static', filename='kenar.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

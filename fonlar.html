@@ -55,6 +55,7 @@
     <div class="nm">{{ f.title }}</div></a>
     <div class="price">₺{{ f.price|tl(6) if f.price else '—' }}</div>
     <div class="row"><span class="{{ 'up' if (f.change or 0)>=0 else 'down' }}">{{ f.change|pct }} <span class="mini">günlük</span></span><span class="mini">{{ f.price_date or 'fiyat yok' }}</span></div>
+    <div class="row"><span class="mini">Valör</span><span class="valor" title="Alım / satım valörü (iş günü)">Alım T+{{ f.bv }} · Satım T+{{ f.sv }}</span></div>
     {% with r = risk_of(f.code), mini = true %}<div class="row"><span class="mini">Risk</span>{% include "_risk.html" %}</div>{% endwith %}
     {% if f.pulse.n %}{% with p=f.pulse, mini=true %}{% include "_pulse.html" %}{% endwith %}{% endif %}
     <a class="btn ghost sm" href="{{ url_for('fon', code=f.code) }}">Fonu incele →</a>

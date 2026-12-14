@@ -49,7 +49,7 @@
     {% for f in funds %}{% set g = sym(f.category) %}
       <a class="frow" href="{{ url_for('fon', code=f.code) }}">
         <span class="symbol {{ g[1] }}">{{ g[0] }}</span>
-        <span><b>{{ f.code }}</b>{% with t={'star': f.star, 'color': f.color}, ro=true %}{% include "_tag.html" %}{% endwith %}{% if f.is_demo %} <span class="chip demo">Örnek</span>{% endif %}<span class="nm">{{ f.title }}</span></span>
+        <span><b>{{ f.code }}</b>{% with t={'star': f.star, 'color': f.color}, ro=true %}{% include "_tag.html" %}{% endwith %}{% if f.is_demo %} <span class="chip demo">Örnek</span>{% endif %}<span class="nm">{{ f.title }}</span><span class="valor" title="Alım / satım valörü">T+{{ f.bv }} / T+{{ f.sv }}</span></span>
         <span class="r"><b>₺{{ f.price|tl(6) if f.price else '—' }}</b><span class="mini" style="display:block">Pay fiyatı</span></span>
         <span class="r {{ 'up' if (f.change or 0)>=0 else 'down' }}"><b>{{ f.change|pct }}</b></span>
       </a>
