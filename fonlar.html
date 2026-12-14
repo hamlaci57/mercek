@@ -36,6 +36,7 @@
 
 <div class="cardhead" style="margin:22px 0 12px;flex-wrap:wrap;gap:10px">
   <h2 style="margin:0">Takip listem <span class="mini" style="font-weight:400">· {{ watched|length }} fon</span></h2>
+  <a class="btn ghost sm" href="{{ url_for('karsilastir', k=(watched[:2]|map(attribute='code')|join(','))) }}">⇄ Fonları karşılaştır</a>
   <div class="filters" style="margin:0">
     <a href="{{ url_for('fonlar', kategori=kat) }}" class="{{ 'on' if not renk }}">Tümü</a>
     <a href="{{ url_for('fonlar', kategori=kat, renk='yildiz') }}" class="{{ 'on' if renk=='yildiz' }}">★ Yıldızlı</a>

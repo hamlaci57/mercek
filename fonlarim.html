@@ -57,6 +57,7 @@
       {% for c, p in cats %}<div class="row mini" style="margin-top:8px"><span>{{ c }}</span><b>%{{ p|round|int }}</b></div><div class="bar"><i style="width:{{ p }}%"></i></div>{% endfor %}
       {% endif %}
     </section>
+    {% include "_portfoy_risk.html" %}
     {% endif %}
 
     {% if not ornek %}

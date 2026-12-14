@@ -9,8 +9,10 @@
     items: document.getElementById('railitems'), chips: document.getElementById('railchips'),
     q: document.getElementById('railq'), res: document.getElementById('railres')
   };
-  let st = { open: window.innerWidth >= 1280, codes: null };
+  let st = { open: window.innerWidth >= 1280, codes: null, colors: {} };
+  const CLR = { yesil: 'Yeşil', mor: 'Mor', turuncu: 'Turuncu' };
   try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); if (x) st = Object.assign(st, x); } catch (e) { }
+  st.colors = st.colors || {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tl = (x, d) => Number(x).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -39,17 +41,23 @@
     } else {
       els.items.innerHTML = items.map(f => {
         const dir = f.change == null ? '' : (f.change >= 0 ? 'up' : 'down');
-        return '<div class="rcard ' + dir + ' ' + esc(f.symc) + '">' +
+        const cc = st.colors[f.code] ? ' cc-' + st.colors[f.code] : '';
+        const dots = '<span class="rclr" title="Kartın rengini seç">' + Object.keys(CLR).map(k =>
+          '<button type="button" class="d-' + k + (st.colors[f.code] === k ? ' on' : '') + '" data-clr="' + k + '" data-code="' + esc(f.code) + '" title="' + CLR[k] + '"></button>').join('') + '</span>';
+        return '<div class="rcard ' + dir + ' ' + esc(f.symc) + cc + '">' +
           '<button class="rx" title="Panelden kaldır" data-rm="' + esc(f.code) + '">×</button>' +
           '<a href="' + esc(f.url) + '"><div class="rtop"><span class="rsym">' + esc(f.sym) + '</span><b>' + esc(f.code) + '</b>' +
           '<span class="rchg">' + pct(f.change) + '</span></div>' +
           '<div class="rname">' + esc(f.title) + '</div>' +
           '<div class="rprice">' + (f.price ? '₺' + tl(f.price, 6) : 'fiyat yok') + '<span>' + esc(f.date || '') + '</span></div>' +
           '<div class="rmeta">' + riskDots(f.risk) + '<span class="rval" title="Alım / satım valörü">T+' + f.bv + ' / T+' + f.sv + '</span></div>' +
-          (f.m1 != null ? '<div class="rm1">1 ay: <b class="' + (f.m1 >= 0 ? 'up' : 'down') + '">' + pct(f.m1) + '</b></div>' : '') +
-          '</a></div>';
+          '</a><div class="rfoot">' + (f.m1 != null ? '<span class="rm1">1 ay: <b class="' + (f.m1 >= 0 ? 'up' : 'down') + '">' + pct(f.m1) + '</b></span>' : '<span></span>') +
+          dots + '</div></div>';
       }).join('');
     }
+    const cmp = document.getElementById('railcmp');
+    if (cmp) { const cs = items.map(f => f.code).slice(0, 3); cmp.style.display = cs.length >= 2 ? '' : 'none';
+      cmp.href = '/karsilastir?k=' + encodeURIComponent(cs.join(',')); cmp.textContent = '⇄ ' + cs.join(' · ') + ' karşılaştır'; }
     const pinned = new Set(st.codes || []);
     const radar = (data.radar || []).filter(r => !pinned.has(r.code));
     els.chips.innerHTML = radar.length ? radar.map(r => '<button type="button" data-add="' + esc(r.code) + '" title="' + esc(r.title) + '">+ ' + esc(r.code) + '</button>').join('')
@@ -76,6 +84,10 @@
   }
   rail.addEventListener('click', e => {
     const a = e.target.closest('[data-add]'); if (a) { e.preventDefault(); add(a.dataset.add); return; }
+    const cl = e.target.closest('[data-clr]');
+    if (cl) { e.preventDefault(); const c = cl.dataset.code;
+      if (st.colors[c] === cl.dataset.clr) delete st.colors[c]; else st.colors[c] = cl.dataset.clr;
+      save(); load(); return; }
     const rm = e.target.closest('[data-rm]');
     if (rm) { e.preventDefault(); st.codes = (st.codes || []).filter(c => c !== rm.dataset.rm); save(); load(); }
   });

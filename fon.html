@@ -23,6 +23,36 @@
 
 <div class="side">
   <div>
+    {% if gunluk %}{% set G = gunluk %}
+    <div class="card today {{ 'tup' if G.pct >= 0 else 'tdown' }}">
+      <div class="cardhead"><h2>Bugün ne oldu?</h2><span class="mini">{{ G.date[8:10] }}.{{ G.date[5:7] }}.{{ G.date[:4] }} fiyatı, bir önceki işlem gününe ({{ G.prev_date[8:10] }}.{{ G.prev_date[5:7] }}) göre</span></div>
+      <div class="todaytop">
+        <div class="big {{ 'up' if G.pct >= 0 else 'down' }}">{{ '▲' if G.pct >= 0 else '▼' }} {{ G.pct|pct }}</div>
+        <div><div class="mini">Pay başına fark</div><b>{{ '+' if G.diff >= 0 }}{{ G.diff|tl(6) }} TL</b></div>
+        <div><div class="mini">1.000 TL'lik pay için</div><b class="{{ 'up' if G.pct >= 0 else 'down' }}">{{ '+' if G.pct >= 0 }}{{ (G.pct * 10)|tl }} TL</b></div>
+        {% if G.olagan %}<span class="olagan {{ G.olagan[0] }}">{{ {'sakin':'Sakin gün','orta':'Hareketli gün','buyuk':'Olağandan büyük','cokbuyuk':'Olağan dışı'}[G.olagan[0]] }}</span>{% endif %}
+      </div>
+      {% if G.olagan %}<p style="margin:10px 0 0">{{ G.olagan[1] }}{% if G.sd %} <span class="mini">(Bu fon son {{ G.n }} işlem gününde günde ortalama ±%{{ (G.sd|round(2))|string|replace('.', ',') }} oynadı.)</span>{% endif %}</p>{% endif %}
+      <div class="grid g2" style="margin-top:14px">
+        <div>
+          <h3>Son 5 işlem günü</h3>
+          {% for d in G.son5 %}<div class="dayrow"><span class="mini">{{ d.date[8:10] }}.{{ d.date[5:7] }}</span>
+            <span class="daybar"><i class="{{ 'up' if d.pct >= 0 else 'down' }}" style="width:{{ d.w }}%"></i></span>
+            <b class="{{ 'up' if d.pct >= 0 else 'down' }}">{{ d.pct|pct }}</b></div>{% endfor %}
+          <p class="mini" style="margin:8px 0 0">Son {{ G.n }} işlem gününün %{{ G.pos_ratio|round|int }}'inde yükseldi · en iyi gün {{ G.best.date[8:10] }}.{{ G.best.date[5:7] }} ({{ G.best.pct|pct }}) · en kötü gün {{ G.worst.date[8:10] }}.{{ G.worst.date[5:7] }} ({{ G.worst.pct|pct }})</p>
+        </div>
+        <div>
+          <h3>Olası etkenler</h3>
+          <p class="note" style="margin-top:0"><b>{{ G.tur }}:</b> {{ G.driver }}</p>
+          {% if G.news %}<div class="mini" style="font-weight:700;margin-top:8px">Bu fonla ilgili son 7 gün</div>
+            {% for n in G.news %}<a class="tnews" href="{{ n.url or url_for('gundem', fon=f.code) }}" {% if n.url %}target="_blank" rel="noopener"{% endif %}><span class="chip {{ n.source_type }}">{{ SOURCE_LABELS[n.source_type] }}</span> {{ (n.title or n.content)[:90] }}</a>{% endfor %}{% endif %}
+          {% if G.market %}<div class="mini" style="font-weight:700;margin-top:8px">Aynı günlerde piyasa gündemi</div>
+            {% for n in G.market %}<a class="tnews" href="{{ n.url or url_for('gundem') }}" {% if n.url %}target="_blank" rel="noopener"{% endif %}><span class="chip {{ n.source_type }}">{{ SOURCE_LABELS[n.source_type] }}</span> {{ (n.title or n.content)[:90] }}</a>{% endfor %}{% endif %}
+          <p class="mini" style="margin:8px 0 0">Bir fiyat hareketinin kesin nedeni bilinemez; burada fon türünün genel etkenleri ve aynı günlerdeki kaynaklı gelişmeler yan yana gösterilir.</p>
+        </div>
+      </div>
+    </div>
+    {% endif %}
     <div class="card">
       <h2>Fiyat (son {{ series|length }} işlem günü){% if lp and lp.source=='demo' %} <span class="chip demo">Örnek fiyat</span>{% endif %}</h2>
       {% if series|length > 1 %}<svg id="chart" class="chart"></svg>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
@@ -56,6 +86,27 @@
       {% else %}<p class="note" style="margin:0 0 10px">Bu fonu sanal olarak denemek için önce takibe al.</p>
       <form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=f.code) }}"><button class="btn">☆ Takibe al ve dene</button></form>{% endif %}
       <p class="note" style="margin-top:10px">Gerçek para kullanılmaz. Emir, fonun valör kuralına göre gerçekleşir.</p>
+    </div>
+    <div class="card tint-lav">
+      <div class="row"><h3 style="margin:0">🔔 Uyarı kur</h3><span class="chip ai">Premium</span></div>
+      <p class="mini" style="margin:6px 0 10px">Koşul gerçekleşince sağ üstteki zilde bildirim görürsün. Prototipte ücretsiz açık.</p>
+      <form method="post" action="{{ url_for('uyari_ekle') }}">
+        <input type="hidden" name="fon" value="{{ f.code }}"><input type="hidden" name="geri" value="{{ url_for('fon', code=f.code) }}">
+        <select name="tur" id="uytur" onchange="document.getElementById('uyesik').style.display=(this.value=='dusus'||this.value=='yukselis')?'':'none'">
+          <option value="dusus">Günlük %… den fazla düşerse</option><option value="yukselis">Günlük %… den fazla yükselirse</option>
+          <option value="resmi">Yeni resmî açıklama gelirse</option><option value="haber">Yeni haber gelirse</option></select>
+        <div id="uyesik" style="margin-top:8px"><label>Eşik (%)</label><input name="esik" type="number" step="0.1" min="0.1" max="50" value="3"></div>
+        <button class="btn sm" style="margin-top:10px">Uyarıyı kur</button>
+      </form>
+      {% if alerts %}<div style="margin-top:12px">{% for a in alerts %}<div class="row mini" style="margin-top:4px"><span>• {{ KINDS[a.kind]|capitalize }}{% if a.threshold %} ≥ %{{ a.threshold|string|replace('.', ',') }}{% endif %}</span>
+        <form class="inline" method="post" action="{{ url_for('uyari_sil', aid=a.id) }}"><input type="hidden" name="geri" value="{{ url_for('fon', code=f.code) }}"><button class="link" style="font-size:11.5px">kaldır</button></form></div>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="card">
+      <h3>Başka bir fonla karşılaştır</h3>
+      <form action="{{ url_for('karsilastir') }}" method="get" class="searchbar">
+        <input name="k" value="{{ f.code }}, " placeholder="Ör. {{ f.code }}, TZL"><button class="btn sm">Karşılaştır</button>
+      </form>
+      <p class="mini" style="margin-bottom:0">En fazla 3 fon kodunu virgülle yaz.</p>
     </div>
     <div class="card">
       <h3>Bu fon hakkında soru sor</h3>

@@ -80,6 +80,33 @@ CREATE TABLE IF NOT EXISTS logs (
     at TEXT DEFAULT CURRENT_TIMESTAMP,
     kind TEXT,
     message TEXT
+);CREATE TABLE IF NOT EXISTS alerts (       -- fiyat ve haber uyarıları (owner: 'me' ya da misafir kimliği)
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT DEFAULT 'me',
+    fund_code TEXT,
+    kind TEXT,
+    threshold REAL,
+    created_at TEXT,
+    last_key TEXT,
+    active INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT DEFAULT 'me',
+    alert_id INTEGER,
+    fund_code TEXT,
+    kind TEXT,
+    text TEXT,
+    created_at TEXT,
+    read INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (  -- finansal okuryazarlık mini testi
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner TEXT DEFAULT 'me',
+    created_at TEXT,
+    score INTEGER,
+    total INTEGER,
+    answers TEXT
 );
 """
 

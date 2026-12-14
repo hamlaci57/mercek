@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Fon karşılaştır{% endblock %}
+{% block h1 %}Fon karşılaştır{% endblock %}
+{% block sub %}En fazla 3 fonu getiri, risk, dalgalanma ve valörle yan yana gör.{% endblock %}
+{% block content %}
+<section class="card tint-lav">
+  <form method="get" action="{{ url_for('karsilastir') }}" id="cmpform">
+    <div class="cmpinputs">
+      {% for i in range(3) %}<div class="cmpin"><label>{{ i + 1 }}. fon</label>
+        <input name="f{{ i }}" value="{{ codes[i] if codes|length > i else '' }}" list="cmpfonlar" placeholder="{{ ['Ör. ZPC','Ör. TZL','İsteğe bağlı'][i] }}" autocomplete="off" style="text-transform:uppercase"></div>{% endfor %}
+      <button class="btn">Karşılaştır</button>
+    </div>
+    <input type="hidden" name="k" id="cmpk">
+    <datalist id="cmpfonlar">{% for f in radar %}<option value="{{ f.code }}">{{ f.title }}</option>{% endfor %}</datalist>
+  </form>
+  {% if radar %}<div class="mini" style="margin-top:10px">Takip listenden hızlı ekle:
+    {% for f in radar[:12] %}<button type="button" class="chipbtn" data-c="{{ f.code }}">{{ f.code }}</button>{% endfor %}</div>{% endif %}
+</section>
+
+{% if rows %}
+{% set ok = rows|selectattr('ok')|list %}
+{% if notes %}<div class="card cmpnotes"><b>Kısaca:</b>
+  <ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  <span class="mini">Geçmiş veriye dayanır, yatırım tavsiyesi değildir. Hangi fonun uygun olduğu vadene ve risk algına bağlıdır.</span></div>{% endif %}
+
+{% if ok|length >= 2 %}
+<section class="card">
+  <div class="cardhead"><h2>Aynı başlangıçtan bugüne</h2><span class="mini">Her fon dönem başında 100 kabul edildi</span></div>
+  <svg id="cmpchart" class="chart"></svg>
+  <div class="cmplegend">{% for r in ok %}<span><i class="c{{ loop.index0 }}"></i>{{ r.code }}</span>{% endfor %}</div>
+</section>
+{% endif %}
+
+<section class="card" style="overflow-x:auto">
+  <table class="cmptable">
+    <tr><th></th>{% for r in rows %}<th class="c{{ loop.index0 }}"><a href="{{ url_for('fon', code=r.code) }}">{{ r.code }}</a><div class="mini" style="font-weight:400">{{ r.title }}</div></th>{% endfor %}</tr>
+    {% if ok %}
+    <tr><td>Fon türü</td>{% for r in rows %}<td>{{ r.tur if r.ok else '—' }}</td>{% endfor %}</tr>
+    <tr><td>Son fiyat</td>{% for r in rows %}<td>{% if r.ok %}₺{{ r.price|tl(6) }}<div class="mini">{{ r.date }}</div>{% else %}fiyat yok{% endif %}</td>{% endfor %}</tr>
+    {% for k, lbl in [('d1','Günlük'),('w1','1 hafta'),('m1','1 ay'),('m3','3 ay')] %}
+    <tr><td>{{ lbl }}</td>{% for r in rows %}<td class="{{ 'up' if (r[k] or 0) >= 0 else 'down' }}">{{ r[k]|pct if r.ok else '—' }}</td>{% endfor %}</tr>
+    {% endfor %}
+    <tr><td>Dalgalanma (yıllık)</td>{% for r in rows %}<td>{{ ('%' ~ (r.vol|round(1))|string|replace('.', ',')) if r.ok and r.vol is not none else '—' }}</td>{% endfor %}</tr>
+    <tr><td>Zirveden en büyük düşüş</td>{% for r in rows %}<td class="down">{{ ('%' ~ (r.mdd|abs|round(1))|string|replace('.', ',')) if r.ok and r.mdd is not none else '—' }}</td>{% endfor %}</tr>
+    <tr><td>Yükseldiği gün oranı</td>{% for r in rows %}<td>{{ ('%' ~ r.pos|round|int) if r.ok and r.pos is not none else '—' }}</td>{% endfor %}</tr>
+    <tr><td>Risk değeri</td>{% for r in rows %}<td>{% if r.ok and r.risk %}
+      <div class="riskm mini"><div class="riskbar">{% for i in range(1, 8) %}<i class="r{{ i }} {{ 'on' if i == r.risk }} {{ 'past' if i < r.risk }}"></i>{% endfor %}</div><span class="mini">{{ r.risk }}/7{{ '*' if r.risk_src == 'tahmini' }}</span></div>{% else %}—{% endif %}</td>{% endfor %}</tr>
+    <tr><td>Valör (alım / satım)</td>{% for r in rows %}<td>{% if r.ok %}<span class="valor">T+{{ r.bv }} / T+{{ r.sv }}</span>{% else %}—{% endif %}</td>{% endfor %}</tr>
+    <tr><td></td>{% for r in rows %}<td><a class="btn ghost sm" href="{{ url_for('fon', code=r.code) }}">Fonu incele →</a></td>{% endfor %}</tr>
+    {% endif %}
+  </table>
+  <p class="mini" style="margin-bottom:0">Getiriler sistemdeki son {{ 63 }} işlem gününe kadar olan TEFAS fiyatlarıyla hesaplanır. * tahmini risk değeri (fiyat oynaklığından).</p>
+</section>
+{% else %}
+<div class="card empty"><i>⇄</i>Karşılaştırmak istediğin 2 ya da 3 fonun kodunu yukarıya yaz. Sağdaki Radarım panelinde de "Karşılaştır" butonu var.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('cmpform').addEventListener('submit', () => {
+  document.getElementById('cmpk').value = [...document.querySelectorAll('.cmpin input')].map(i => i.value.trim().toUpperCase()).filter(Boolean).join(',');
+  document.querySelectorAll('.cmpin input').forEach(i => i.disabled = true);
+});
+document.querySelectorAll('.chipbtn').forEach(b => b.onclick = () => {
+  const ins = [...document.querySelectorAll('.cmpin input')]; const e = ins.find(i => !i.value.trim()) || ins[ins.length - 1];
+  e.value = b.dataset.c; });
+{% if rows %}
+const R = {{ rows|selectattr('ok')|map(attribute='series')|list|tojson }}, NAMES = {{ rows|selectattr('ok')|map(attribute='code')|list|tojson }};
+(function(){
+  const svg = document.getElementById('cmpchart'); if (!svg || R.length < 2) return;
+  const sets = R.map(s => new Map(s.map(d => [d.date, d.price])));
+  const dates = [...sets[0].keys()].filter(d => sets.every(m => m.has(d))).sort();
+  if (dates.length < 2) { svg.outerHTML = '<p class="empty">Ortak fiyat günü yok.</p>'; return; }
+  const lines = sets.map(m => { const b = m.get(dates[0]); return dates.map(d => m.get(d) / b * 100); });
+  const W = svg.clientWidth, H = svg.clientHeight, P = {l: 44, r: 52, t: 12, b: 26};
+  const all = lines.flat(), mn = Math.min(...all), mx = Math.max(...all), pad = (mx - mn) * .08 || 1;
+  const x = i => P.l + i * (W - P.l - P.r) / (dates.length - 1), y = v => P.t + (1 - (v - (mn - pad)) / ((mx + pad) - (mn - pad))) * (H - P.t - P.b);
+  const COL = ['#195a44', '#e1713c', '#5f8fd6'];
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = (mn - pad) + i * ((mx + pad) - (mn - pad)) / 4;
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#eef1f4"/><text x="${P.l - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="#8a96a3">${v.toFixed(0)}</text>`; }
+  g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(100)}" y2="${y(100)}" stroke="#9aa5b1" stroke-dasharray="4 4"/>`;
+  [0, Math.floor(dates.length / 2), dates.length - 1].forEach(i => { g += `<text x="${x(i)}" y="${H - 6}" font-size="11" text-anchor="middle" fill="#8a96a3">${dates[i].slice(5).split('-').reverse().join('.')}</text>`; });
+  const labs = lines.map((L, k) => ({k, v: L[L.length - 1], y: y(L[L.length - 1])})).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
+  lines.forEach((L, k) => { g += `<path d="${L.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1)).join('')}" fill="none" stroke="${COL[k]}" stroke-width="2.2"/>`; });
+  labs.forEach(l => { g += `<text x="${W - P.r + 6}" y="${l.y + 4}" font-size="12" font-weight="700" fill="${COL[l.k]}">${(l.v - 100 >= 0 ? '+' : '') + (l.v - 100).toFixed(1).replace('.', ',')}%</text>`; });
+  svg.innerHTML = g;
+})();
+{% endif %}
+</script>
+{% endblock %}

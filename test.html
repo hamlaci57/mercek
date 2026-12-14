@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Mini test{% endblock %}
+{% block h1 %}Finansal okuryazarlık mini testi{% endblock %}
+{% block sub %}4 soru · 1 dakika · faiz, bileşik faiz, enflasyon ve çeşitlendirme{% endblock %}
+{% block content %}
+<a class="link" href="{{ url_for('profil') }}">← Profile dön</a>
+{% if gecmis %}
+<div class="stats s4">
+  <div class="stat"><span class="k">İlk denemen</span><span class="v">{{ gecmis.first.score }}/{{ gecmis.first.total }}</span><span class="mini">{{ gecmis.first.created_at[:10] }}</span></div>
+  <div class="stat"><span class="k">Son denemen</span><span class="v">{{ gecmis.last.score }}/{{ gecmis.last.total }}</span><span class="mini">{{ gecmis.last.created_at[:10] }}</span></div>
+  <div class="stat"><span class="k">Gelişim</span><span class="v {{ 'up' if gecmis.delta > 0 else '' }}">{{ '+' if gecmis.delta > 0 }}{{ gecmis.delta }} doğru</span></div>
+  <div class="stat"><span class="k">Deneme sayısı</span><span class="v">{{ gecmis.n }}</span></div>
+</div>
+{% endif %}
+<div class="side">
+  <form class="card" method="post">
+    {% if sonuc %}<div class="flash {{ 'ok' if sonuc.puan >= 3 else 'err' }}" style="margin-top:0"><b>{{ sonuc.puan }}/{{ SORULAR|length }} doğru.</b> {{ 'Harika, temel kavramlar yerinde!' if sonuc.puan == 4 else ('İyi gidiyor; açıklamalara göz at.' if sonuc.puan >= 2 else 'Açıklamaları oku, birkaç gün sonra tekrar dene.') }}</div>{% endif %}
+    {% for s in SORULAR %}{% set cv = sonuc.cevaplar[s.id] if sonuc else none %}
+      <div class="qbox">
+        <div class="mini">Soru {{ loop.index }} · {{ s.kavram }}</div>
+        <b>{{ s.soru }}</b>
+        {% for o in s.secenekler %}
+          <label class="qopt {% if sonuc %}{{ 'right' if loop.index0 == s.dogru }} {{ 'wrong' if cv == loop.index0 and cv != s.dogru }}{% endif %}">
+            <input type="radio" name="{{ s.id }}" value="{{ loop.index0 }}" {{ 'checked' if cv == loop.index0 }} {{ 'disabled' if sonuc }} required> {{ o }}</label>
+        {% endfor %}
+        {% if sonuc %}<p class="note" style="margin:8px 0 0">{{ '✓' if cv == s.dogru else '✗' }} {{ s.aciklama }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    {% if sonuc %}<a class="btn" href="{{ url_for('test') }}">Tekrar dene</a>{% else %}<button class="btn">Cevapları gönder</button>{% endif %}
+  </form>
+  <div>
+    <section class="card tint-lime">
+      <h3>Neden bu test?</h3>
+      <p class="note" style="margin:0">Türkiye'de yetişkinlerin yaklaşık dörtte biri temel finansal kavramları doğru yanıtlayabiliyor. MERCEK'in amacı bu oranı yükseltmek. Testi ilk gün ve birkaç hafta sonra çözünce aradaki fark, sitenin sana ne öğrettiğini gösterir. Sonucun yalnızca senin profilinde görünür.</p>
+    </section>
+    <section class="card">
+      <h3>Konuyu derinleştir</h3>
+      <a class="btn ghost sm" href="{{ url_for('ai', soru='enflasyon nedir') }}">Enflasyon nedir?</a>
+      <a class="btn ghost sm" href="{{ url_for('ai', soru='çeşitlendirme nedir') }}" style="margin-top:6px">Çeşitlendirme nedir?</a>
+      <a class="btn ghost sm" href="{{ url_for('ai', soru='bileşik faiz nedir') }}" style="margin-top:6px">Bileşik faiz nedir?</a>
+    </section>
+  </div>
+</div>
+{% endblock %}

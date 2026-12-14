@@ -13,6 +13,14 @@ def norm(s):
 
 # (başlık, [aranacak ifadeler], açıklama)
 TERIMLER = [
+ ("Enflasyon ve reel getiri", ["enflasyon", "reel getiri", "alım gücü", "alim gucu"],
+  "Enflasyon, fiyatların genel düzeyinin artmasıdır; paranın alım gücünü azaltır. Bir yatırımın gerçek (reel) kazancı, "
+  "getirisinden enflasyonun etkisi düşülerek bulunur: fonun %30 kazandırdığı bir yılda enflasyon %40 ise paran nominal "
+  "olarak artmış ama alım gücün azalmıştır. Bu yüzden getiriler her zaman aynı dönemin enflasyonuyla birlikte değerlendirilmelidir."),
+ ("Çeşitlendirme", ["çeşitlendirme", "cesitlendirme", "diversifikasyon", "riski dağıt"],
+  "Çeşitlendirme, birikimi farklı etkenlere bağlı varlıklara (ör. hisse, tahvil, altın, para piyasası) dağıtarak tek bir "
+  "varlıktaki düşüşün etkisini azaltmaktır. Aynı türdeki fonlar genellikle birlikte hareket ettiği için yalnızca fon sayısını "
+  "artırmak yetmez; türlerin farklı olması önemlidir. Çeşitlendirme riski azaltır ama tamamen ortadan kaldırmaz."),
  ("Valör (T+n)", ["t+n", "t + n", "t+0", "t+1", "t+2", "t+3", "t+4", "t+5", "valör", "valor"],
   "Valör, fon emrinin hangi günün fiyatından gerçekleşeceğini ve paranın ne zaman hesaba geçeceğini gösterir. "
   "T işlem (emir) günüdür, n ise kaç iş günü sonra olduğudur. T+0: emir aynı gün açıklanan fiyattan gerçekleşir "

@@ -13,6 +13,9 @@ import demo_veri
 import duygu
 import haber_arsivi
 import mercek_ai
+import analiz
+import okuryazarlik
+import uyari
 
 import os
 import shutil
@@ -171,10 +174,12 @@ def haberler_guncelle():
 # paylas.bat ile açılan internet linkinden gelenler "misafir"dir: siteyi gezip Mercek AI'ya soru sorabilir,
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
 GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static", "fonlarim",
-               "api_kenar", "api_kenar_ara",
+               "api_kenar", "api_kenar_ara", "uyarilar", "uyari_ekle", "uyari_sil", "bildirim_okundu", "test",
+               "karsilastir", "profil",
                "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
-GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
+GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle",
+              "uyari_ekle", "uyari_sil", "bildirim_okundu", "test"}
 GUEST_MAX_WATCH = 150
 
 
@@ -303,13 +308,14 @@ def profil():
             flash("Renk anlamları kaydedildi.", "ok")
         return redirect(url_for("profil"))
     import banka_pdf
-    if not db.get_setting("ilk_giris"):
+    if not db.get_setting("ilk_giris") and not is_guest():
         db.set_setting("ilk_giris", db.today().isoformat())
     me = owner_id()
     orders = [dict(o) for o in db.q("SELECT * FROM orders WHERE COALESCE(owner,'me')=? AND status!='IPTAL' "
                                     "ORDER BY id DESC", (me,))]
     state = db.portfolio_state(me)
-    bank = banka_pdf.holdings()
+    misafir = is_guest()
+    bank = [] if misafir else banka_pdf.holdings()
     stats = {
         "takip": db.q("SELECT COUNT(*) c FROM funds WHERE watched=1 AND is_demo=0", one=True)["c"],
         "banka_fon": len(bank),
@@ -338,20 +344,26 @@ def profil():
     if avg_risk is not None:
         risk_txt = ("düşük riskli, dalgalanması az fonlara" if avg_risk < 3 else
                     "orta riskli fonlara" if avg_risk < 5.5 else "yüksek riskli, dalgalanması güçlü fonlara")
+    quiz = okuryazarlik.gecmis(me)
     steps = [
         ("Bir fonu takibe al", stats["takip"] > 0, url_for("fonlar")),
+    ] + ([] if misafir else [
         ("Bir fona yıldız ya da renk etiketi ver", stats["etiket"] > 0, url_for("fonlar")),
         ("Banka fonlarını yükle", stats["banka_fon"] > 0, url_for("fonlarim")),
+    ]) + [
         ("İlk sanal emrini ver", n > 0, url_for("portfoy")),
         ("Bir kararda resmî açıklamaya dayan", basis["resmi"] > 0, url_for("gundem")),
         ("Bir sanal satış yap", any(o["side"] == "SAT" for o in orders), url_for("portfoy")),
         ("En az iki farklı fon türüne yayıl", len(cats) >= 2, url_for("fonlar")),
+        ("Finansal okuryazarlık testini çöz", quiz is not None, url_for("test")),
+        ("Bir fiyat ya da haber uyarısı kur",
+         db.q("SELECT 1 FROM alerts WHERE owner=?", (me,), one=True) is not None, url_for("uyarilar")),
     ]
     return render_template("profil.html", ad=db.get_setting("kullanici_adi"), stats=stats, s=state,
                            ilk=db.get_setting("ilk_giris"), basis=basis, n_orders=n, no_source=no_source,
                            avg_risk=avg_risk, risk_txt=risk_txt, cat_list=cat_list[:6], total=total,
                            bank_total=sum(h["value"] or 0 for h in bank), steps=steps,
-                           son=[o for o in orders if o["note"]][:3])
+                           son=[o for o in orders if o["note"]][:3], quiz=quiz)
 
 
 def _tag_of(code):
@@ -399,7 +411,16 @@ def inject():
             "SENT_LABELS": duygu.LABELS, "sym": sym, "data_status": data_status(), "risk_of": _risk_of,
             "TAGS": tag_labels(), "tag_of": _tag_of, "auto_running": _AUTO["running"],
             "user_name": db.get_setting("kullanici_adi"), "user_initials": _initials(db.get_setting("kullanici_adi")),
-            "nav": request.endpoint, "guest": is_guest(), "demo": DEMO}
+            "nav": request.endpoint, "guest": is_guest(), "demo": DEMO, "notif": _notif()}
+
+
+def _notif():
+    try:
+        uyari.kontrol(owner_id())
+        return uyari.ozet(owner_id())
+    except Exception as e:  # noqa
+        db.log("HATA", f"Uyarı kontrolü: {e}")
+        return {"unread": 0, "last": []}
 
 
 def fund_card(f):
@@ -591,7 +612,10 @@ def fon(code):
     liquidation = any("tasfiye" in ((it["title"] or "") + " " + (it["content"] or "")).lower() for it in items)
     return render_template("fon.html", f=f, series=series, items=items, lp=lp, stats=stats, liquidation=liquidation,
                            pulse=db.opinion_pulse(code, int(request.args.get("gun", 30) or 30)),
-                           summary=mercek_ai.fund_summary(code), holding=holding, cash=state["cash"])
+                           summary=mercek_ai.fund_summary(code), holding=holding, cash=state["cash"],
+                           gunluk=analiz.gunluk_ozet(code), KINDS=uyari.KINDS,
+                           alerts=[dict(a) for a in db.q("SELECT * FROM alerts WHERE owner=? AND fund_code=? AND active=1",
+                                                         (owner_id(), code))])
 
 
 # ------------------------------------------------------------------ MERCEK AI
@@ -654,7 +678,8 @@ def portfoy():
         h["bv"], h["sv"] = valor_of(h["code"])
     yon = "SAT" if request.args.get("yon") == "SAT" else "AL"
     avail = {h["code"]: round(h["available_units"], 6) for h in state["holdings"]}
-    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail,
+    prisk = analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in state["holdings"]])
+    return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail, prisk=prisk,
                            summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo)
 
 
@@ -1056,7 +1081,8 @@ def fonlarim():
                            missing=[h["code"] for h in hold if h["value"] is None], n_list=n_list,
                            groups=groups, tabs=tabs, secili=secili, banks=banka_pdf.BANKS,
                            all_total=sum(h["value"] or 0 for h in all_hold), NO_BANK=banka_pdf.NO_BANK,
-                           ornek=ornek, ornek_gun=ORNEK_GUN)
+                           ornek=ornek, ornek_gun=ORNEK_GUN,
+                           prisk=analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in hold]))
 
 
 @app.post("/fonlarim/pdf")
@@ -1363,6 +1389,88 @@ def fonlarim_temizle():
     db.run("DELETE FROM bank_tx")
     flash("Banka fonu kayıtlarının tümü silindi. Takip listendeki fonlar yerinde duruyor.", "ok")
     return redirect(url_for("fonlarim"))
+
+
+# ------------------------------------------------------------------ Uyarılar ve bildirimler (Premium özelliği)
+@app.route("/uyarilar")
+def uyarilar():
+    me = owner_id()
+    alerts = [dict(a) for a in db.q("SELECT * FROM alerts WHERE owner=? AND active=1 ORDER BY id DESC", (me,))]
+    notes = [dict(n) for n in db.q("SELECT * FROM notifications WHERE owner=? ORDER BY id DESC LIMIT 50", (me,))]
+    db.run("UPDATE notifications SET read=1 WHERE owner=? AND read=0", (me,))
+    funds = [dict(f) for f in db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY code")]
+    return render_template("uyarilar.html", alerts=alerts, notes=notes, funds=funds, KINDS=uyari.KINDS,
+                           pre=request.args.get("fon", "").upper())
+
+
+@app.post("/uyari")
+def uyari_ekle():
+    me = owner_id()
+    code = (request.form.get("fon") or "").strip().upper()
+    kind = request.form.get("tur", "")
+    back = request.form.get("geri") or url_for("uyarilar")
+    if not re.fullmatch(r"[A-Z0-9]{2,6}", code) or not (
+            db.q("SELECT 1 FROM funds WHERE code=?", (code,), one=True)
+            or db.q("SELECT 1 FROM tefas_funds WHERE code=?", (code,), one=True)):
+        flash("Bu fon kodu bulunamadı.", "err")
+        return redirect(back)
+    if is_guest() and db.q("SELECT COUNT(*) c FROM alerts WHERE owner=? AND active=1", (me,), one=True)["c"] >= uyari.GUEST_MAX:
+        flash(f"Demo sürümünde en fazla {uyari.GUEST_MAX} uyarı kurabilirsin.", "err")
+        return redirect(back)
+    err = uyari.ekle(me, code, kind, request.form.get("esik"))
+    if err:
+        flash(err, "err")
+    else:
+        flash(f"{code} için uyarı kuruldu: {uyari.KINDS[kind]}. Koşul gerçekleşince sağ üstteki zilde göreceksin.", "ok")
+    return redirect(back)
+
+
+@app.post("/uyari/<int:aid>/sil")
+def uyari_sil(aid):
+    db.run("UPDATE alerts SET active=0 WHERE id=? AND owner=?", (aid, owner_id()))
+    flash("Uyarı kaldırıldı.", "ok")
+    return redirect(request.form.get("geri") or url_for("uyarilar"))
+
+
+@app.post("/bildirim/okundu")
+def bildirim_okundu():
+    db.run("UPDATE notifications SET read=1 WHERE owner=? AND read=0", (owner_id(),))
+    return jsonify(ok=True)
+
+
+# ------------------------------------------------------------------ Finansal okuryazarlık mini testi
+@app.route("/test", methods=["GET", "POST"])
+def test():
+    me = owner_id()
+    sonuc = None
+    if request.method == "POST":
+        puan, cevaplar = okuryazarlik.puanla(request.form)
+        okuryazarlik.kaydet(me, puan, cevaplar)
+        sonuc = {"puan": puan, "cevaplar": cevaplar}
+    return render_template("test.html", SORULAR=okuryazarlik.SORULAR, sonuc=sonuc, gecmis=okuryazarlik.gecmis(me))
+
+
+# ------------------------------------------------------------------ Fon karşılaştırma
+@app.route("/karsilastir")
+def karsilastir():
+    codes = []
+    raw = request.args.get("k") or ",".join(request.args.get(f"f{i}", "") for i in range(3))
+    for c in raw.replace(" ", ",").split(","):
+        c = c.strip().upper()
+        if re.fullmatch(r"[A-Z0-9]{2,6}", c) and c not in codes:
+            codes.append(c)
+    codes = codes[:3]
+    for c in codes:   # takipte olmayan fonun fiyatı yoksa bir kez TEFAS'tan çekmeyi dene
+        if db.q("SELECT COUNT(*) c FROM prices WHERE fund_code=?", (c,), one=True)["c"] < 2 and \
+                db.q("SELECT 1 FROM tefas_funds WHERE code=?", (c,), one=True):
+            try:
+                from toplayicilar import tefas
+                tefas.collect_prices(c)
+            except Exception as e:  # noqa
+                db.log("HATA", f"TEFAS {c}: {e}")
+    rows, notes = analiz.karsilastir(codes) if codes else ([], [])
+    radar = [dict(r) for r in db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, code LIMIT 40")]
+    return render_template("karsilastir.html", rows=rows, notes=notes, codes=codes, radar=radar)
 
 
 @app.route("/hakkinda")

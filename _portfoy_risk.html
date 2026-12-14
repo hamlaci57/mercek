@@ -1,0 +1,37 @@
+{# prisk = analiz.portfoy_riski sonucu #}
+{% if prisk %}
+<div class="card prisk">
+  <div class="cardhead"><h2>Portföyünün riski</h2><span class="mini">{{ prisk.n }} fon · bugünkü ağırlıklarla</span></div>
+  <div class="prgrid">
+    <div class="prbox">
+      <span class="k">Ortalama risk değeri</span>
+      {% if prisk.avg_risk %}{% set lv = prisk.avg_risk|round|int %}
+        <b>{{ (prisk.avg_risk|round(1))|string|replace('.', ',') }} <small>/ 7</small></b>
+        <div class="riskm mini"><div class="riskbar">{% for i in range(1, 8) %}<i class="r{{ i }} {{ 'on' if i == lv }} {{ 'past' if i < lv }}"></i>{% endfor %}</div></div>
+      {% else %}<b>—</b>{% endif %}
+    </div>
+    <div class="prbox">
+      <span class="k">Portföyün dalgalanması (yıllık)</span>
+      {% if prisk.hist and prisk.hist.vol is not none %}<b>%{{ (prisk.hist.vol|round(1))|string|replace('.', ',') }}</b>
+        <span class="mini">SPK ölçeğinde {{ prisk.hist.risk_class }}/7 seviyesine denk</span>
+      {% else %}<b>—</b><span class="mini">hesap için en az 15 ortak fiyat günü gerekir</span>{% endif %}
+    </div>
+    <div class="prbox">
+      <span class="k">En büyük pay</span>
+      <b>{{ prisk.big.code }} · %{{ (prisk.big.w * 100)|round|int }}</b>
+      <span class="mini">{{ prisk.big.tur }}</span>
+    </div>
+  </div>
+  <div class="g2 grid" style="margin-top:14px">
+    <div>
+      <h3>Fon türlerine dağılım</h3>
+      {% for t, p in prisk.turler %}<div class="row" style="font-size:13px;margin-top:7px"><span>{{ t }}</span><b>%{{ p|round|int }}</b></div><div class="bar"><i style="width:{{ p }}%"></i></div>{% endfor %}
+    </div>
+    <div>
+      <h3>Ne anlama geliyor?</h3>
+      <ul class="prnotes">{% for n in prisk.notes %}<li>{{ n }}</li>{% else %}<li>Portföyün dengeli görünüyor; belirgin bir yoğunlaşma yok.</li>{% endfor %}</ul>
+    </div>
+  </div>
+  <p class="mini" style="margin:10px 0 0">Geçmiş fiyatlarla yapılan bir hesaptır; gelecekteki hareketi göstermez ve yatırım tavsiyesi değildir. Hangi riskin sana uygun olduğu birikimine ve paraya ne zaman ihtiyaç duyacağına bağlıdır.</p>
+</div>
+{% endif %}

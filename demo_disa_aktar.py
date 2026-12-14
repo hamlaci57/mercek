@@ -23,11 +23,11 @@ con.backup(bk)          # açık olsa bile güvenli kopya
 con.close()
 
 tables = {r[0] for r in bk.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-for t in ("bank_tx", "orders", "logs"):
+for t in ("bank_tx", "orders", "logs", "alerts", "notifications", "quiz_attempts"):
     if t in tables:
         bk.execute(f"DELETE FROM {t}")
 if "settings" in tables:
-    bk.execute("DELETE FROM settings WHERE key IN ('kullanici_adi')")
+    bk.execute("DELETE FROM settings WHERE key IN ('kullanici_adi', 'ilk_giris')")
 bk.commit()
 bk.execute("PRAGMA journal_mode=DELETE")
 bk.execute("VACUUM")

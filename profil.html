@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Profil{% endblock %}
 {% block h1 %}Profilim{% endblock %}
-{% block sub %}Yatırım alışkanlıklarını ve öğrenme yolculuğunu tek yerde gör.{% endblock %}
+{% block sub %}Yatırım alışkanlıklarını, mini testini ve öğrenme yolculuğunu tek yerde gör.{% endblock %}
 {% block content %}
 {% set done = steps|selectattr(1)|list|length %}
 <section class="hero compact profhero">
   <div style="display:flex;gap:18px;align-items:center">
-    <span class="bigav">{{ user_initials }}</span>
+    <span class="bigav">{{ 'M' if guest else user_initials }}</span>
     <div>
       <span class="pill">YATIRIM KÂŞİFİ</span>
-      <h2 style="margin:8px 0 4px">{{ ad or 'Adını yaz' }}</h2>
-      <p style="margin:0">MERCEK'te {{ ilk[8:10] ~ '.' ~ ilk[5:7] ~ '.' ~ ilk[:4] if ilk else 'bugünden' }} itibarıyla · Öğrenme yolculuğu {{ done }}/{{ steps|length }}</p>
+      <h2 style="margin:8px 0 4px">{{ 'Misafir' if guest else (ad or 'Adını yaz') }}</h2>
+      <p style="margin:0">{% if guest %}Demo sürümü · ilerlemen bu tarayıcıya özel{% else %}MERCEK'te {{ ilk[8:10] ~ '.' ~ ilk[5:7] ~ '.' ~ ilk[:4] if ilk else 'bugünden' }} itibarıyla{% endif %} · Öğrenme yolculuğu {{ done }}/{{ steps|length }}</p>
     </div>
   </div>
   <div class="ring" style="--p:{{ (done / steps|length * 100)|round|int }}"><b>%{{ (done / steps|length * 100)|round|int }}</b><span>tamamlandı</span></div>
@@ -59,6 +59,16 @@
   </div>
 
   <div>
+    <section class="card quizcard">
+      <div class="row"><h3 style="margin:0">📝 Finansal okuryazarlık mini testi</h3></div>
+      {% if quiz %}
+        <div class="quizscore"><div><span class="mini">İlk test</span><b>{{ quiz.first.score }}/{{ quiz.first.total }}</b><span class="mini">{{ quiz.first.created_at[:10] }}</span></div>
+          <span class="arrow">→</span>
+          <div><span class="mini">Son test</span><b class="{{ 'up' if quiz.delta > 0 }}">{{ quiz.last.score }}/{{ quiz.last.total }}</b><span class="mini">{{ quiz.last.created_at[:10] }}</span></div></div>
+        <p class="mini" style="margin-bottom:0">{% if quiz.delta > 0 %}İlk denemene göre {{ quiz.delta }} soru daha fazla doğru yanıtladın.{% elif quiz.n == 1 %}Birkaç hafta sonra tekrar çözüp gelişimini gör.{% else %}Gelişimini görmek için açıklamaları okuyup tekrar dene.{% endif %}</p>
+      {% else %}<p class="note" style="margin:8px 0 10px">4 soruluk kısa testle faiz, enflasyon ve çeşitlendirme bilgini ölç. İlk sonucun burada saklanır; sonraki denemelerle karşılaştırılır.</p>{% endif %}
+      <a class="btn" style="width:100%;margin-top:10px" href="{{ url_for('test') }}">{{ 'Testi tekrar çöz' if quiz else 'Testi çöz (1 dakika)' }}</a>
+    </section>
     <section class="card tint-lime">
       <h3>Öğrenme yolculuğu</h3>
       {% for t, ok, href in steps %}
@@ -67,6 +77,8 @@
       <p class="mini" style="margin-bottom:0">Sıralama, puan ya da ödül yok: amaç alışkanlık kazanmak.</p>
     </section>
 
+
+    {% if not guest %}
     <section class="card">
       <h3>Adın</h3>
       <form method="post">
@@ -82,6 +94,7 @@
         <button class="btn sm">Kaydet</button>
       </form>
     </section>
+    {% endif %}
 
     <section class="card tint-lav">
       <h3>Neden şifre yok?</h3>

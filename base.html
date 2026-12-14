@@ -6,12 +6,15 @@
   'news': '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   'ai': '<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>',
   'data': '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
-  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'
+  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  'compare': '<path d="M7 4v16M17 4v16M3 8h8M13 16h8"/><circle cx="7" cy="8" r="2"/><circle cx="17" cy="16" r="2"/>',
+  'bell': '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  'test': '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 9 1.5 1.5L13 8M9 15h6"/>'
 } -%}
 {%- macro icon(k) -%}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ ICONS[k]|safe }}</svg>{%- endmacro -%}
 {%- set MAIN = [('anasayfa','Ana sayfa','home'), ('fonlar','Fonları keşfet','search'), ('fonlarim','Fonlarım (banka)','bank'),
                 ('portfoy','Sanal portföy','wallet'), ('gundem','Gündem','news'), ('ai','Mercek AI','ai')] -%}
-{%- set ACTIVE = {'fon':'fonlar', 'fonlarim_onizle':'fonlarim'}.get(nav, nav) -%}
+{%- set ACTIVE = {'fon':'fonlar', 'fonlarim_onizle':'fonlarim', 'test':'profil'}.get(nav, nav) -%}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -29,6 +32,9 @@
     <nav class="nav">
       {% for ep, label, ic in MAIN %}<a href="{{ url_for(ep) }}" class="{{ 'on' if ACTIVE==ep }}">{{ icon(ic) }}{{ label }}</a>{% endfor %}
       <div class="sep"></div>
+      <a href="{{ url_for('karsilastir') }}" class="{{ 'on' if ACTIVE=='karsilastir' }}">{{ icon('compare') }}Fon karşılaştır</a>
+      <a href="{{ url_for('uyarilar') }}" class="{{ 'on' if ACTIVE=='uyarilar' }}">{{ icon('bell') }}Uyarılarım{% if notif.unread %}<span class="navbadge">{{ notif.unread }}</span>{% endif %}</a>
+      <div class="sep"></div>
 {% if not guest %}      <a href="{{ url_for('veri') }}" class="{{ 'on' if ACTIVE=='veri' }}">{{ icon('data') }}Veri yönetimi</a>{% endif %}
       <a href="{{ url_for('hakkinda') }}" class="{{ 'on' if ACTIVE=='hakkinda' }}">{{ icon('info') }}Hakkında</a>
     </nav>
@@ -41,7 +47,16 @@
       <div class="topright">
         <div class="status" title="Fiyat verisinin durumu"><span class="d {{ 'ok' if data_status.real }}"></span>{{ 'Güncelleniyor…' if auto_running else data_status.text }}
           {% if not guest %}<form class="inline" method="post" action="{{ url_for('guncelle') }}"><button class="refresh" title="Fiyatları ve haberleri şimdi güncelle">↻</button></form>{% endif %}</div>
-        {% if guest %}<span class="userchip"><span class="av">M</span><span class="nm">Misafir</span></span>
+        <div class="bellwrap">
+          <button type="button" class="bell" id="bellbtn" title="Bildirimler">{{ icon('bell') }}{% if notif.unread %}<span class="bdg">{{ notif.unread }}</span>{% endif %}</button>
+          <div class="bellmenu" id="bellmenu">
+            <div class="bmhead"><b>Bildirimler</b><span class="chip ai">Premium · prototipte açık</span></div>
+            {% for n in notif.last %}<a class="bmitem {{ 'new' if not n.read }}" href="{{ url_for('fon', code=n.fund_code) }}"><span class="bk {{ n.kind }}">{{ {'dusus':'↓','yukselis':'↑','resmi':'R','haber':'H'}[n.kind] }}</span><span>{{ n.text }}<em>{{ n.created_at }}</em></span></a>
+            {% else %}<div class="bmempty">Henüz bildirim yok. Bir fon sayfasından "Uyarı kur" ile fiyat ya da haber uyarısı ekleyebilirsin.</div>{% endfor %}
+            <a class="bmall" href="{{ url_for('uyarilar') }}">Tüm bildirimler ve uyarı ayarları →</a>
+          </div>
+        </div>
+        {% if guest %}<a class="userchip" href="{{ url_for('profil') }}" title="Profil"><span class="av">M</span><span class="nm">Misafir</span></a>
         {% elif user_name %}<a class="userchip" href="{{ url_for('profil') }}" title="Profil"><span class="av">{{ user_initials }}</span><span class="nm">{{ user_name }}</span></a>{% endif %}
       </div>
     </header>
@@ -63,11 +78,19 @@
     <div class="railhead"><div><b>Radarım</b><span>Sayfa değişse de burada</span></div><button id="railclose" type="button" title="Gizle">›</button></div>
     <div class="railsearch"><input id="railq" autocomplete="off" placeholder="Fon ara ve sabitle… (ör. TZL)"><div id="railres" class="railres"></div></div>
     <div id="railitems" class="railitems"></div>
+    <a id="railcmp" class="railcmp" href="{{ url_for('karsilastir') }}">⇄ Paneldekileri karşılaştır</a>
     <div class="railradar"><div class="lbl">Radarındaki fonlardan sabitle</div><div id="railchips" class="railchips"></div></div>
     <div class="railfoot">Seçimin yalnızca bu tarayıcıda saklanır. Yatırım tavsiyesi değildir.</div>
   </div>
 </aside>
 <script src="{{ url_for('static', filename='kenar.js') }}"></script>
+<script>
+(function(){ const b=document.getElementById('bellbtn'), m=document.getElementById('bellmenu'); if(!b) return;
+  b.onclick=e=>{ e.stopPropagation(); const o=m.classList.toggle('open');
+    if(o && b.querySelector('.bdg')){ fetch('{{ url_for('bildirim_okundu') }}',{method:'POST'}).then(()=>{ const d=b.querySelector('.bdg'); if(d) d.remove(); }); } };
+  document.addEventListener('click',e=>{ if(!m.contains(e.target)) m.classList.remove('open'); });
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
