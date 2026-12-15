@@ -55,7 +55,8 @@
     {% endif %}
     <div class="card">
       <h2>Fiyat (son {{ series|length }} işlem günü){% if lp and lp.source=='demo' %} <span class="chip demo">Örnek fiyat</span>{% endif %}</h2>
-      {% if series|length > 1 %}<svg id="chart" class="chart"></svg>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
+      {% if series|length > 1 %}<div class="chartwrap"><svg id="chart" class="chart" style="cursor:crosshair"></svg><div id="cpop" class="cpop" hidden></div></div>
+      <p class="mini" style="margin:6px 0 0">👆 Grafikte bir güne tıkla: o günün fiyatı, sanal al/sat ve "bu fiyata gelirse haber ver" seçenekleri açılır.</p>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
     </div>
     <div class="card">
       {% with r = risk_of(f.code), mini = false %}{% include "_risk.html" %}{% endwith %}
@@ -108,7 +109,7 @@
         <div id="uyesik" style="margin-top:8px"><label>Eşik (%)</label><input name="esik" type="number" step="0.1" min="0.1" max="50" value="3"></div>
         <button class="btn sm" style="margin-top:10px">Uyarıyı kur</button>
       </form>
-      {% if alerts %}<div style="margin-top:12px">{% for a in alerts %}<div class="row mini" style="margin-top:4px"><span>• {{ KINDS[a.kind]|capitalize }}{% if a.threshold %} ≥ %{{ a.threshold|string|replace('.', ',') }}{% endif %}</span>
+      {% if alerts %}<div style="margin-top:12px">{% for a in alerts %}<div class="row mini" style="margin-top:4px"><span>• {% if a.kind in ['fiyat_alti', 'fiyat_ustu'] %}Fiyat ₺{{ a.threshold|tl(6) }} {{ 'altına inerse' if a.kind == 'fiyat_alti' else 'üstüne çıkarsa' }}{% else %}{{ KINDS[a.kind]|capitalize }}{% if a.threshold %} ≥ %{{ a.threshold|string|replace('.', ',') }}{% endif %}{% endif %}</span>
         <form class="inline" method="post" action="{{ url_for('uyari_sil', aid=a.id) }}"><input type="hidden" name="geri" value="{{ url_for('fon', code=f.code) }}"><button class="link" style="font-size:11.5px">kaldır</button></form></div>{% endfor %}</div>{% endif %}
     </div>
     <div class="card">
@@ -127,10 +128,58 @@
     </div>
   </div>
 </div>
+<dialog id="emirdlg" class="emirdlg">
+  <form method="post" action="{{ url_for('emir') }}" id="emirform">
+    <div class="row"><h2 style="margin:0" id="edtitle">Sanal emir</h2><button type="button" class="link" onclick="document.getElementById('emirdlg').close()" style="font-size:22px">×</button></div>
+    <p class="mini" id="edinfo" style="margin:4px 0 10px"></p>
+    <input type="hidden" name="fon" value="{{ f.code }}"><input type="hidden" name="yon" id="edyon" value="AL">
+    <input type="hidden" name="hepsi" id="edhepsi" value="0"><input type="hidden" name="geri" value="{{ url_for('fon', code=f.code) }}">
+    <div class="seg" id="edseg"><button type="button" data-y="AL">Al</button><button type="button" data-y="SAT">Sat</button></div>
+    <label id="edlbl">Tutar (TL)</label>
+    <input name="tutar" id="edtutar" type="number" step="any" min="0" required>
+    <div class="quick" id="edquick"></div>
+    <label>Karar notun</label>
+    <textarea name="not" required placeholder="Bu kararı neden veriyorum?" rows="2"></textarea>
+    <label>Bu kararda neye baktın?</label>
+    <div class="row" style="justify-content:flex-start;gap:10px;flex-wrap:wrap">{% for k in ['resmi','haber','kullanici','ai'] %}<label style="font-weight:400;margin:0"><input type="checkbox" name="kaynak" value="{{ k }}" style="width:auto"> {{ SOURCE_LABELS[k] }}</label>{% endfor %}</div>
+    <p class="note" id="edvalor" style="margin:10px 0"></p>
+    <button class="btn" style="width:100%">Emri ver</button>
+  </form>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
 const S = {{ series|tojson }};
+const EMIR = {code: {{ f.code|tojson }}, tracked: {{ 'true' if f.tracked else 'false' }}, cash: {{ (cash or 0)|round(2) }},
+  units: {{ (holding.available_units if holding else 0)|round(6) }}, bv: {{ f.buy_valor if (f.buy_valor is defined and f.buy_valor is not none) else 1 }},
+  sv: {{ f.sell_valor if (f.sell_valor is defined and f.sell_valor is not none) else 2 }}, uyari: {{ url_for('uyari_ekle')|tojson }}, geri: {{ url_for('fon', code=f.code)|tojson }},
+  ekle: {{ url_for('veri_tefas_ekle', code=f.code)|tojson }}};
+function emirAc(yon){
+  const d = document.getElementById('emirdlg'), yi = document.getElementById('edyon'), t = document.getElementById('edtutar'),
+        q = document.getElementById('edquick'), h = document.getElementById('edhepsi');
+  const tr = (x, n) => Number(x).toLocaleString('tr-TR', {maximumFractionDigits: n});
+  function upd(){
+    const y = yi.value; h.value = '0'; t.value = '';
+    document.querySelectorAll('#edseg button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
+    document.getElementById('edtitle').textContent = EMIR.code + ' · sanal ' + (y === 'AL' ? 'alım' : 'satım');
+    document.getElementById('edlbl').textContent = y === 'AL' ? 'Tutar (TL)' : 'Pay adedi';
+    document.getElementById('edinfo').textContent = y === 'AL' ? 'Kullanılabilir sanal nakit: ₺' + tr(EMIR.cash, 2) : 'Satılabilir payın: ' + tr(EMIR.units, 4);
+    const v = y === 'AL' ? EMIR.bv : EMIR.sv;
+    document.getElementById('edvalor').textContent = 'Fonlarda borsadaki gibi belirli bir fiyattan (limit) emir verilemez: emir bugün verilir, valör T+' + v +
+      (v == 0 ? ' olduğu için bugün' : ' olduğu için ' + v + ' iş günü sonra') + ' açıklanan fiyattan gerçekleşir.';
+    const opts = y === 'AL' ? [['%25', EMIR.cash * .25], ['%50', EMIR.cash * .5], ['Tüm nakit', EMIR.cash]]
+                            : [['%25', EMIR.units * .25], ['%50', EMIR.units * .5], ['Hepsini sat', EMIR.units, 1]];
+    q.innerHTML = '';
+    opts.forEach(([lb, val, all]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = lb; b.disabled = !(val > 0);
+      if (all) b.className = 'all';
+      b.onclick = () => { t.value = y === 'AL' ? Math.floor(val * 100) / 100 : Math.floor(val * 1e6) / 1e6; h.value = all ? '1' : '0';
+        q.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+      q.appendChild(b); });
+  }
+  document.querySelectorAll('#edseg button').forEach(b => b.onclick = () => { yi.value = b.dataset.y; upd(); });
+  t.oninput = () => { h.value = '0'; q.querySelectorAll('button').forEach(x => x.classList.remove('on')); };
+  yi.value = yon; upd(); d.showModal(); setTimeout(() => t.focus(), 50);
+}
 const HIST = {{ hist|tojson }};
 (function(){
   const box = document.getElementById('gecmiskart'); if (!box || HIST.length < 6) return;
@@ -181,6 +230,33 @@ const HIST = {{ hist|tojson }};
     hc.setAttribute('cx',xs[i]); hc.setAttribute('cy',y(S[i].price)); hc.setAttribute('visibility','visible');
     ht.textContent = S[i].date.split('-').reverse().join('.') + '  ' + S[i].price.toFixed(4);
     ht.setAttribute('x', Math.min(xs[i]+8, W-150)); ht.setAttribute('y', P.t+12); });
+  // Tıklanan gün için seçenek kutusu
+  const pop = document.getElementById('cpop');
+  const tl = (x, n) => Number(x).toLocaleString('tr-TR', {minimumFractionDigits: n, maximumFractionDigits: n});
+  svg.addEventListener('click', e => {
+    const r = svg.getBoundingClientRect(), mx_ = e.clientX - r.left;
+    let i = Math.round((mx_ - P.l) / ((W - P.l - P.r) / (S.length - 1))); i = Math.max(0, Math.min(S.length - 1, i));
+    const d = S[i], last = S[S.length - 1], ch = (last.price / d.price - 1) * 100, isLast = i === S.length - 1;
+    const below = d.price < last.price, kind = below ? 'fiyat_alti' : 'fiyat_ustu';
+    pop.innerHTML = `<button type="button" class="cpx" onclick="this.parentNode.hidden=true">×</button>
+      <div class="mini">${d.date.split('-').reverse().join('.')}</div><b class="cpp">₺${tl(d.price, 6)}</b>
+      ${isLast ? '<div class="mini">son fiyat</div>' : `<div class="mini">Bu günden bugüne: <b class="${ch >= 0 ? 'up' : 'down'}">${(ch >= 0 ? '+' : '') + tl(ch, 2)}%</b></div>`}
+      <div class="cpbtns">${EMIR.tracked ? `<button type="button" class="btn sm buy" onclick="emirAc('AL')">Al</button>` +
+        (EMIR.units > 0 ? `<button type="button" class="btn sm sell" onclick="emirAc('SAT')">Sat</button>` : '')
+        : `<form method="post" action="${EMIR.ekle}" style="display:inline"><button class="btn sm">☆ Emir için takibe al</button></form>`}
+      ${!isLast ? `<button type="button" class="btn ghost sm" onclick="gecmisTarih('${d.date}')">⏪ Bu tarihte alsaydım?</button>` : ''}</div>
+      ${!isLast ? `<form method="post" action="${EMIR.uyari}" class="cpal"><input type="hidden" name="fon" value="${EMIR.code}">
+        <input type="hidden" name="tur" value="${kind}"><input type="hidden" name="esik" value="${d.price}"><input type="hidden" name="geri" value="${EMIR.geri}">
+        <button class="btn ghost sm">🔔 Fiyat ₺${tl(d.price, 4)} ${below ? 'altına inerse' : 'üstüne çıkarsa'} haber ver</button></form>` : ''}`;
+    pop.hidden = false;
+    const wrap = svg.parentNode.getBoundingClientRect(), pw = Math.min(260, wrap.width - 16);
+    pop.style.width = pw + 'px';
+    pop.style.left = Math.max(8, Math.min(xs[i] - pw / 2, wrap.width - pw - 8)) + 'px';
+    pop.style.top = Math.max(8, y(d.price) + (y(d.price) > H / 2 ? -190 : 16)) + 'px';
+    svg.querySelector('#hc').setAttribute('r', 6);
+  });
 })();
+function gecmisTarih(d){ const t = document.getElementById('gtarih'); if (!t) return; t.value = d; t.dispatchEvent(new Event('change'));
+  document.getElementById('gecmiskart').scrollIntoView({behavior: 'smooth', block: 'center'}); document.getElementById('cpop').hidden = true; }
 </script>
 {% endblock %}

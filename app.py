@@ -594,6 +594,34 @@ def _benim_fonlarim():
     return sorted(set(codes))
 
 
+def _guvenli(fn, *a, **k):
+    """Ek analizlerden biri hata verirse sayfa çökmesin; hata kayda geçsin, kutu gizlensin."""
+    try:
+        return fn(*a, **k)
+    except Exception as e:  # noqa
+        import traceback
+        db.log("HATA", f"{getattr(fn, '__name__', fn)}: {e}\n" + traceback.format_exc()[-800:])
+        return None
+
+
+@app.errorhandler(500)
+def hata_500(e):
+    """Beklenmeyen hata: kullanıcıya sade bir sayfa, konsola/Render Logs'a ayrıntı."""
+    import html
+    import traceback
+    orig = getattr(e, "original_exception", None) or e
+    tb = "".join(traceback.format_exception(type(orig), orig, orig.__traceback__))
+    print("[MERCEK] HATA " + request.path + "\n" + tb, flush=True)
+    yer = [l.strip() for l in tb.splitlines() if l.strip().startswith("File ") and "site-packages" not in l]
+    ozet = f"{type(orig).__name__}: {orig}"
+    return (f"<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            f"<title>MERCEK · hata</title><body style='font-family:system-ui;background:#f6f7f0;color:#25352c;padding:40px'>"
+            f"<h2>Bir şeyler ters gitti 😕</h2><p>Bu sayfa açılırken bir hata oluştu. Bu ekranın görüntüsünü geliştiriciye iletebilirsin.</p>"
+            f"<pre style='background:#fff;border:1px solid #e4e7dd;border-radius:12px;padding:14px;white-space:pre-wrap'>"
+            f"Sayfa: {html.escape(request.path)}\n{html.escape(ozet)}\n{html.escape(yer[-1] if yer else '')}</pre>"
+            f"<p><a href='/'>← Ana sayfaya dön</a></p>"), 500
+
+
 # ------------------------------------------------------------------ Fon detay
 @app.route("/fon/<code>")
 def fon(code):
@@ -632,7 +660,7 @@ def fon(code):
     return render_template("fon.html", f=f, series=series, items=items, lp=lp, stats=stats, liquidation=liquidation,
                            pulse=db.opinion_pulse(code, int(request.args.get("gun", 30) or 30)),
                            summary=mercek_ai.fund_summary(code), holding=holding, cash=state["cash"],
-                           gunluk=analiz.gunluk_ozet(code), KINDS=uyari.KINDS,
+                           gunluk=_guvenli(analiz.gunluk_ozet, code), KINDS=uyari.KINDS,
                            hist=[[r["date"], r["price"]] for r in db.q("SELECT date, price FROM prices WHERE fund_code=? "
                                                                        "AND price>0 ORDER BY date", (code,))],
                            alerts=[dict(a) for a in db.q("SELECT * FROM alerts WHERE owner=? AND fund_code=? AND active=1",
@@ -750,33 +778,35 @@ def emir():
     side = request.form["yon"]
     note = request.form.get("not", "").strip()
     sources = ",".join(request.form.getlist("kaynak"))
+    geri = request.form.get("geri") or ""
+    geri = geri if geri.startswith("/") and not geri.startswith("//") else ""
     try:
         amount = float(request.form["tutar"].replace(",", "."))
     except ValueError:
         flash("Tutar sayı olmalı.", "err")
-        return redirect(url_for("portfoy", fon=code))
+        return redirect(geri or url_for("portfoy", fon=code))
     f = db.q("SELECT * FROM funds WHERE code=?", (code,), one=True)
     if not f:
         flash("Önce fonu takibe al (Fonları keşfet → ☆ Takibe al).", "err")
-        return redirect(url_for("portfoy"))
+        return redirect(geri or url_for("portfoy"))
     state = db.portfolio_state(owner_id())
     if side == "SAT" and request.form.get("hepsi") == "1":
         h = next((h for h in state["holdings"] if h["code"] == code), None)
         amount = h["available_units"] if h else 0
     if amount <= 0:
         flash("Tutar sıfırdan büyük olmalı.", "err")
-        return redirect(url_for("portfoy", fon=code))
+        return redirect(geri or url_for("portfoy", fon=code))
     if side == "AL" and amount > state["cash"] + 1e-6:
         flash("Sanal bakiyen yetersiz.", "err")
-        return redirect(url_for("portfoy", fon=code))
+        return redirect(geri or url_for("portfoy", fon=code))
     if side == "SAT":
         h = next((h for h in state["holdings"] if h["code"] == code), None)
         if not h or amount > h["available_units"] + 1e-6:
             flash("Bu kadar payın yok (bekleyen satış emirleri düşülür).", "err")
-            return redirect(url_for("portfoy", fon=code))
+            return redirect(geri or url_for("portfoy", fon=code))
     if not note:
         flash("Karar notu boş olamaz: kararının gerekçesini kısaca yaz.", "err")
-        return redirect(url_for("portfoy", fon=code))
+        return redirect(geri or url_for("portfoy", fon=code))
     od = db.today()
     valor = f["buy_valor"] if side == "AL" else f["sell_valor"]
     ed = db.add_business_days(od, valor) if valor else od
@@ -785,7 +815,7 @@ def emir():
     db.process_pending_orders()
     flash(f"Sanal {side} emrin alındı. Valör: T+{valor}. Emir, {ed.strftime('%d.%m.%Y')} veya sonrasında "
           "açıklanan ilk fiyattan gerçekleşecek.", "ok")
-    return redirect(url_for("portfoy"))
+    return redirect(geri or url_for("portfoy"))
 
 
 @app.post("/emir/<int:oid>/iptal")
@@ -1482,7 +1512,12 @@ def uyari_ekle():
     if err:
         flash(err, "err")
     else:
-        flash(f"{code} için uyarı kuruldu: {uyari.KINDS[kind]}. Koşul gerçekleşince sağ üstteki zilde göreceksin.", "ok")
+        if kind in uyari.FIYAT:
+            sev = f"{float(str(request.form.get('esik')).replace(',', '.')):,.4f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            ne = f"fiyat ₺{sev} {'altına inerse' if kind == 'fiyat_alti' else 'üstüne çıkarsa'}"
+        else:
+            ne = uyari.KINDS[kind]
+        flash(f"{code} için uyarı kuruldu: {ne}. Koşul gerçekleşince sağ üstteki zilde göreceksin.", "ok")
     return redirect(back)
 
 

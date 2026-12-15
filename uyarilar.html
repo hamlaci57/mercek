@@ -8,7 +8,7 @@
     <section class="card">
       <div class="cardhead"><h2>Bildirimler</h2><span class="mini">{{ notes|length }} kayıt</span></div>
       {% for n in notes %}
-        <a class="bmitem page {{ 'new' if not n.read }}" href="{{ url_for('fon', code=n.fund_code) }}"><span class="bk {{ n.kind }}">{{ {'dusus':'↓','yukselis':'↑','resmi':'R','haber':'H'}[n.kind] }}</span><span>{{ n.text }}<em>{{ n.created_at }}</em></span></a>
+        <a class="bmitem page {{ 'new' if not n.read }}" href="{{ url_for('fon', code=n.fund_code) }}"><span class="bk {{ n.kind }}">{{ {'dusus':'↓','yukselis':'↑','resmi':'R','haber':'H','fiyat_alti':'₺↓','fiyat_ustu':'₺↑'}.get(n.kind, '•') }}</span><span>{{ n.text }}<em>{{ n.created_at }}</em></span></a>
       {% else %}
         <div class="empty"><i>🔔</i>Henüz bildirim yok. Sağdan bir uyarı kur; koşul gerçekleştiğinde burada ve sağ üstteki zilde görünür.</div>
       {% endfor %}
@@ -20,7 +20,7 @@
         <tr><th>Fon</th><th>Koşul</th><th>Kuruldu</th><th></th></tr>
         {% for a in alerts %}
         <tr><td><a href="{{ url_for('fon', code=a.fund_code) }}"><b>{{ a.fund_code }}</b></a></td>
-          <td>{{ KINDS[a.kind]|capitalize }}{% if a.threshold %} ≥ %{{ a.threshold|string|replace('.', ',') }}{% endif %}</td>
+          <td>{% if a.kind in ['fiyat_alti', 'fiyat_ustu'] %}Fiyat ₺{{ a.threshold|tl(6) }} {{ 'altına inerse' if a.kind == 'fiyat_alti' else 'üstüne çıkarsa' }}{% else %}{{ KINDS[a.kind]|capitalize }}{% if a.threshold %} ≥ %{{ a.threshold|string|replace('.', ',') }}{% endif %}{% endif %}</td>
           <td class="mini">{{ a.created_at }}</td>
           <td><form class="inline" method="post" action="{{ url_for('uyari_sil', aid=a.id) }}"><button class="btn ghost sm">Kaldır</button></form></td></tr>
         {% endfor %}
@@ -36,10 +36,11 @@
         <input name="fon" list="uyfonlar" value="{{ pre }}" required placeholder="Ör. ZPC" style="text-transform:uppercase">
         <datalist id="uyfonlar">{% for f in funds %}<option value="{{ f.code }}">{{ f.title }}</option>{% endfor %}</datalist>
         <label>Ne zaman haber verelim?</label>
-        <select name="tur" onchange="document.getElementById('esikbox').style.display=(this.value=='dusus'||this.value=='yukselis')?'':'none'">
+        <select name="tur" onchange="document.getElementById('esikbox').style.display=(this.value=='resmi'||this.value=='haber')?'none':'';document.getElementById('esiklbl').textContent=this.value.startsWith('fiyat')?'Fiyat seviyesi (₺)':'Eşik (%)'">
           <option value="dusus">Fon günlük %… den fazla düşerse</option><option value="yukselis">Fon günlük %… den fazla yükselirse</option>
+          <option value="fiyat_alti">Fiyat şu seviyenin altına inerse (₺)</option><option value="fiyat_ustu">Fiyat şu seviyenin üstüne çıkarsa (₺)</option>
           <option value="resmi">Fonla ilgili yeni resmî açıklama gelirse</option><option value="haber">Fonla ilgili yeni haber gelirse</option></select>
-        <div id="esikbox"><label>Eşik (%)</label><input name="esik" type="number" step="0.1" min="0.1" max="50" value="3"></div>
+        <div id="esikbox"><label id="esiklbl">Eşik (%)</label><input name="esik" type="number" step="any" min="0" value="3"></div>
         <button class="btn" style="margin-top:12px;width:100%">Uyarıyı kur</button>
       </form>
     </section>

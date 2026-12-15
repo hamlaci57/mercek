@@ -9,7 +9,9 @@ Uyarılar sayfa açıldıkça kontrol edilir; e-posta veya SMS gönderilmez (paz
 """
 import db
 
-KINDS = {"dusus": "günlük düşüş", "yukselis": "günlük yükseliş", "resmi": "yeni resmî açıklama", "haber": "yeni haber"}
+KINDS = {"dusus": "günlük düşüş", "yukselis": "günlük yükseliş", "resmi": "yeni resmî açıklama", "haber": "yeni haber",
+         "fiyat_alti": "fiyat seviyenin altına inerse", "fiyat_ustu": "fiyat seviyenin üstüne çıkarsa"}
+FIYAT = ("fiyat_alti", "fiyat_ustu")
 GUEST_MAX = 10
 
 
@@ -26,7 +28,15 @@ def _max_item(code, kind):
 def ekle(owner, code, kind, threshold=None):
     if kind not in KINDS:
         return "Geçersiz uyarı türü."
-    if kind in ("dusus", "yukselis"):
+    if kind in FIYAT:
+        try:
+            threshold = float(str(threshold).replace(",", "."))
+        except (TypeError, ValueError):
+            return "Fiyat seviyesi sayı olmalı."
+        if threshold <= 0:
+            return "Fiyat seviyesi sıfırdan büyük olmalı."
+        last = ""
+    elif kind in ("dusus", "yukselis"):
         try:
             threshold = abs(float(str(threshold).replace(",", ".")))
         except (TypeError, ValueError):
@@ -50,6 +60,20 @@ def kontrol(owner):
     """Sahibin aktif uyarılarını değerlendirir; koşul sağlanırsa bildirim oluşturur. Aynı gün/kayıt için bir kez."""
     for a in db.q("SELECT * FROM alerts WHERE owner=? AND active=1", (owner,)):
         code, kind = a["fund_code"], a["kind"]
+        if kind in FIYAT:
+            lp = db.q("SELECT date, price FROM prices WHERE fund_code=? AND price>0 ORDER BY date DESC LIMIT 1", (code,), one=True)
+            if not lp or a["last_key"] == lp["date"] or a["created_at"][:10] > lp["date"]:
+                continue
+            hit = lp["price"] <= a["threshold"] if kind == "fiyat_alti" else lp["price"] >= a["threshold"]
+            if hit:
+                d = lp["date"]
+                fy = f"{lp['price']:.6f}".replace(".", ",")
+                sev = f"{a['threshold']:.6f}".replace(".", ",")
+                txt = (f"{code}, {d[8:10]}.{d[5:7]}.{d[:4]} fiyatı ₺{fy}: belirlediğin ₺{sev} seviyesinin "
+                       f"{'altına indi' if kind == 'fiyat_alti' else 'üstüne çıktı'}.")
+                _bildir(owner, a, txt)
+                db.run("UPDATE alerts SET last_key=?, active=0 WHERE id=?", (d, a["id"]))   # tek seferlik
+            continue
         if kind in ("dusus", "yukselis"):
             rows = db.q("SELECT date, price FROM prices WHERE fund_code=? AND price>0 ORDER BY date DESC LIMIT 2", (code,))
             if len(rows) < 2 or a["last_key"] == rows[0]["date"]:
