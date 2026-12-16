@@ -1,0 +1,5 @@
+<div class="evrekayit {{ it.source_type }}"><span class="chip {{ it.source_type }}">{{ SOURCE_LABELS.get(it.source_type, it.source_type) }}</span>
+  <span class="mini">{{ it.source_name or '' }} · {{ (it.published_at or '')[8:10] }}.{{ (it.published_at or '')[5:7] }}.{{ (it.published_at or '')[:4] }}{% if it.fund_code %} · {{ it.fund_code }}{% endif %}</span>
+  <div><b>{% if it.url %}<a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title or (it.content or '')[:90] }} ↗</a>{% else %}{{ it.title or (it.content or '')[:90] }}{% endif %}</b></div>
+  {% if it.content and it.title %}<div class="mini">{{ it.content[:260] }}{{ '…' if it.content|length > 260 }}</div>{% endif %}
+</div>

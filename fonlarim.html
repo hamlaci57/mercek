@@ -57,6 +57,7 @@
       {% for c, p in cats %}<div class="row mini" style="margin-top:8px"><span>{{ c }}</span><b>%{{ p|round|int }}</b></div><div class="bar"><i style="width:{{ p }}%"></i></div>{% endfor %}
       {% endif %}
     </section>
+    {% with evre_baslik = "Portföy analizi: kâr / zarar evreleri", evre_alt = ("örnek portföyün " ~ ornek_gun ~ " günlük seyri" if ornek else "yalnızca fiyat değişiminden gelen kâr/zarar · yeni alımlar grafiği zıplatmaz") %}{% include "_evreler.html" %}{% endwith %}
     {% include "_portfoy_risk.html" %}
     {% endif %}
 

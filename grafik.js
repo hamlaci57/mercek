@@ -15,6 +15,12 @@ function cizgiGrafik(svg, data, o) {
     g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${P.l - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" class="gt">${fmt(v)}</text>`; }
   if (o.ref != null) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(o.ref)}" y2="${y(o.ref)}" stroke="#9aa5b1" stroke-dasharray="4 4"/>` +
     `<text x="${W - P.r}" y="${y(o.ref) - 5}" font-size="11" text-anchor="end" class="gt">${o.refLabel || ''}</text>`;
+  if (o.bands) o.bands.forEach(b => {
+    const x0 = x(b.i0), x1 = x(b.i1), w = Math.max(2, x1 - x0);
+    g += `<rect class="eb ${b.yon}" x="${x0}" y="${P.t}" width="${w}" height="${H - P.t - P.b}"/>`;
+    if (w > 16) g += `<g class="ebl" data-no="${b.no}" style="cursor:pointer"><circle cx="${x0 + w / 2}" cy="${P.t + 12}" r="10" class="ebc ${b.yon}"/>` +
+      `<text x="${x0 + w / 2}" y="${P.t + 16}" font-size="11" font-weight="700" text-anchor="middle" fill="#fff">${b.no}</text></g>`;
+  });
   const idx = data.length > 2 ? [0, Math.floor(data.length / 2), data.length - 1] : [0, data.length - 1];
   idx.forEach(i => { g += `<text x="${x(i)}" y="${H - 6}" font-size="11" text-anchor="middle" class="gt">${data[i].date.slice(5).split('-').reverse().join('.')}</text>`; });
   const path = data.map((d, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(d.v).toFixed(1)).join('');
@@ -27,5 +33,22 @@ function cizgiGrafik(svg, data, o) {
     hl.setAttribute('x1', x(i)); hl.setAttribute('x2', x(i)); hl.setAttribute('visibility', 'visible');
     hc.setAttribute('cx', x(i)); hc.setAttribute('cy', y(data[i].v)); hc.setAttribute('visibility', 'visible');
     ht.textContent = data[i].date.split('-').reverse().join('.') + '  ' + (o.tip ? o.tip(data[i].v) : fmt(data[i].v));
-    ht.setAttribute('x', Math.min(x(i) + 8, W - 170)); ht.setAttribute('y', P.t + 12); };
+    ht.setAttribute('x', Math.min(x(i) + 8, W - 170)); ht.setAttribute('y', P.t + (o.bands ? 36 : 12)); };
+  if (o.bands) svg.onclick = e => { const r = svg.getBoundingClientRect();
+    let i = Math.round((e.clientX - r.left - P.l) / ((W - P.l - P.r) / (data.length - 1)));
+    const b = o.bands.find(b => i >= b.i0 && i <= b.i1); if (!b) return;
+    const el = document.getElementById('evre-' + b.no); if (!el) return;
+    el.open = true; el.scrollIntoView({behavior: 'smooth', block: 'start'}); };
 }
+
+// Portföy evreleri grafiği (_evreler.html): veri sayfadaki #evredata içinde
+(function evreCiz(){
+  const d = document.getElementById('evredata'), svg = document.getElementById('evrechart');
+  if (!d || !svg) return;
+  const E = JSON.parse(d.textContent);
+  const bands = E.bands.map((i0, k) => ({i0, i1: E.ends[k], yon: E.yon[k], no: k + 1}));
+  const tl = v => '₺' + v.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  if (E.tur === 'deger') cizgiGrafik(svg, E.seri, {ref: 100000, refLabel: 'başlangıç', bands, tip: tl});
+  else cizgiGrafik(svg, E.seri, {ref: 0, refLabel: 'kâr / zarar sıfır', bands,
+    tip: v => (v >= 0 ? '+' : '−') + tl(Math.abs(v)), fmt: v => (v >= 0 ? '' : '−') + Math.abs(v).toLocaleString('tr-TR', {maximumFractionDigits: 0})});
+})();

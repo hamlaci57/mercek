@@ -14,6 +14,7 @@ import duygu
 import haber_arsivi
 import mercek_ai
 import analiz
+import evreler
 import okuryazarlik
 import uyari
 
@@ -768,8 +769,24 @@ def portfoy():
     avail = {h["code"]: round(h["available_units"], 6) for h in state["holdings"]}
     prisk = analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in state["holdings"]])
     gecmis = analiz.portfoy_gecmisi(owner_id())
+    for o in orders:
+        o["valor"] = _emir_valor(o)
     return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail, prisk=prisk, gecmis=gecmis,
-                           summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo)
+                           summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo,
+                           evre=_guvenli(evreler.sanal, owner_id()))
+
+
+def _emir_valor(o):
+    """Emrin uygulanan valörü: emir günü ile gerçekleşme günü arasındaki iş günü sayısı (T+n)."""
+    try:
+        od = datetime.strptime(o["order_date"][:10], "%Y-%m-%d").date()
+        ed = datetime.strptime((o["exec_date"] or o["order_date"])[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    n = 0
+    while n < 15 and db.add_business_days(od, n) < ed:
+        n += 1
+    return n
 
 
 @app.post("/emir")
@@ -1173,7 +1190,8 @@ def fonlarim():
                            groups=groups, tabs=tabs, secili=secili, banks=banka_pdf.BANKS,
                            all_total=sum(h["value"] or 0 for h in all_hold), NO_BANK=banka_pdf.NO_BANK,
                            ornek=ornek, ornek_gun=ORNEK_GUN,
-                           prisk=analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in hold]))
+                           prisk=analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in hold]),
+                           evre=_guvenli(evreler.banka, hold, ornek))
 
 
 @app.post("/fonlarim/pdf")
@@ -1566,7 +1584,8 @@ def karsilastir():
                 db.log("HATA", f"TEFAS {c}: {e}")
     rows, notes = analiz.karsilastir(codes) if codes else ([], [])
     radar = [dict(r) for r in db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, code LIMIT 40")]
-    return render_template("karsilastir.html", rows=rows, notes=notes, codes=codes, radar=radar)
+    neden = _guvenli(evreler.karsilastir_neden, rows) if len([r for r in rows if r.get("ok")]) >= 1 else None
+    return render_template("karsilastir.html", rows=rows, notes=notes, codes=codes, radar=radar, neden=neden)
 
 
 # ------------------------------------------------------------------ Uygulama olarak yükleme (PWA)

@@ -23,6 +23,29 @@
   <ul>{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>
   <span class="mini">Geçmiş veriye dayanır, yatırım tavsiyesi değildir. Hangi fonun uygun olduğu vadene ve risk algına bağlıdır.</span></div>{% endif %}
 
+{% if neden and neden.fonlar %}
+<section class="card">
+  <div class="cardhead"><h2>Neden böyle? Fonların hikâyesi</h2><span class="mini">her fonun dönemdeki en sert günü ve o günlerdeki kayıtlar</span></div>
+  {% if neden.fark %}<p class="nedenfark">🔎 {{ neden.fark }}</p>{% endif %}
+  <div class="grid g{{ [neden.fonlar|length, 3]|min }}">
+  {% for n in neden.fonlar %}
+    <div class="card neden {{ 'olagandisi' if n.olagan_disi }}" style="margin:0">
+      <div class="nedenbas"><h3 style="margin:0"><a href="{{ url_for('fon', code=n.code) }}">{{ n.code }}</a></h3>
+        <span class="mini">{{ n.tur }} · dönem {{ '+' if n.toplam >= 0 else '−' }}%{{ n.toplam|abs|round(2)|string|replace('.', ',') }}</span></div>
+      {% if n.olagan_disi %}<p class="mini" style="margin:6px 0"><span class="chip kullanici" style="background:#fbe3df;color:#9b2c1f">Olağan dışı gün</span>
+        {{ n.gun[8:10] }}.{{ n.gun[5:7] }}.{{ n.gun[:4] }} · −%{{ n.gun_pct|abs|round(2)|string|replace('.', ',') }}</p>{% endif %}
+      {% for m in n.metin %}<p style="margin:6px 0;font-size:14px">{{ m }}</p>{% endfor %}
+      {% if n.kayit %}<h4 style="margin:10px 0 2px;font-size:13px">O günlerdeki kayıtlar</h4>{% for it in n.kayit %}{% include "_evre_kayit.html" %}{% endfor %}
+      {% elif n.olagan_disi %}<p class="mini">Sistemde o güne ait kayıt yok. Nedeni en güvenilir şekilde fonun KAP sayfasındaki “Genel Açıklama” bildirimlerinde bulunur.</p>{% endif %}
+      {% if n.piyasa %}<h4 style="margin:10px 0 2px;font-size:13px">Aynı günlerde piyasa gündemi</h4>{% for it in n.piyasa %}{% include "_evre_kayit.html" %}{% endfor %}{% endif %}
+      {% if n.resmi %}<h4 style="margin:10px 0 2px;font-size:13px">Dönemdeki diğer resmî açıklamalar</h4>{% for it in n.resmi %}{% include "_evre_kayit.html" %}{% endfor %}{% endif %}
+    </div>
+  {% endfor %}
+  </div>
+  <p class="mini" style="margin-bottom:0">Kesin nedeni fonun kendi açıklamaları gösterir; buradaki genel bilgiler fon türünün olağan davranışıdır. Yatırım tavsiyesi değildir.</p>
+</section>
+{% endif %}
+
 {% if ok|length >= 2 %}
 <section class="card">
   <div class="cardhead"><h2>Aynı başlangıçtan bugüne</h2><span class="mini">Her fon dönem başında 100 kabul edildi</span></div>

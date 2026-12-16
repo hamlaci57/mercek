@@ -15,7 +15,9 @@
 
 <div class="side">
   <div>
-    {% if gecmis|length > 1 %}
+    {% if evre and evre.evreler %}
+    {% with evre_baslik = "Portföyünün değeri ve evreleri", evre_alt = "kesikli çizgi: 100.000 TL başlangıç" %}{% include "_evreler.html" %}{% endwith %}
+    {% elif gecmis|length > 1 %}
     <div class="card">
       <div class="cardhead"><h2>Portföyünün değeri</h2><span class="mini">{{ gecmis[0].date[8:10] }}.{{ gecmis[0].date[5:7] }} – bugün · kesikli çizgi: 100.000 TL başlangıç</span></div>
       <svg id="pchart" class="chart"></svg>
@@ -67,12 +69,15 @@
     <div class="card">
       <h2>Emir geçmişi ve karar notları</h2>
       {% if orders %}
+      <p class="mini" style="margin-top:-4px">{{ orders|length }} emir · liste kendi içinde kayar.</p>
+      <div class="scrollbox">
       <table>
-        <tr><th>Tarih</th><th>Fon</th><th>Yön</th><th class="n">Tutar / Pay</th><th>Durum</th><th>Karar notu ve kaynaklar</th><th></th></tr>
+        <tr><th>Tarih</th><th>Fon</th><th>Yön</th><th>Valör</th><th class="n">Tutar / Pay</th><th>Durum</th><th>Karar notu ve kaynaklar</th><th></th></tr>
         {% for o in orders %}
         <tr>
-          <td>{{ o.order_date }}<br><span class="note">gerç.: {{ o.exec_date }}</span></td>
+          <td style="white-space:nowrap">{{ o.order_date[8:10] }}.{{ o.order_date[5:7] }}.{{ o.order_date[:4] }}<br><span class="note">gerç.: {{ (o.exec_date or '')[8:10] }}.{{ (o.exec_date or '')[5:7] }}</span></td>
           <td><b>{{ o.fund_code }}</b></td><td>{{ o.side }}</td>
+          <td>{% if o.valor is not none %}<span class="valor" title="Emir günü ile gerçekleşme günü arasındaki iş günü">T+{{ o.valor }}</span>{% else %}—{% endif %}</td>
           <td class="n">{% if o.side=='AL' %}{{ o.amount|tl }} TL{% else %}{{ o.amount|tl(4) }} pay{% endif %}
             {% if o.exec_price %}<br><span class="note">@ {{ o.exec_price|tl(4) }}</span>{% endif %}</td>
           <td><span class="status-pill {{ o.status }}">{{ {'BEKLIYOR':'Valör bekliyor','GERCEKLESTI':'Gerçekleşti','IPTAL':'İptal'}[o.status] }}</span></td>
@@ -82,6 +87,7 @@
         </tr>
         {% endfor %}
       </table>
+      </div>
       {% else %}<p class="empty">Henüz emir yok.</p>{% endif %}
     </div>
   </div>
@@ -106,13 +112,14 @@
         <div class="quick" id="quick"></div>
         <p class="mini" id="eldeki" style="margin:4px 0 0"></p>
         <p class="note" id="valorinfo"></p>
+        <p class="notice" id="satyok" style="display:none;margin:8px 0">Sanal portföyünde satılabilir fon yok. Satış yalnızca burada sanal olarak aldığın fonlar için yapılabilir; bankadaki gerçek fonların bu listede yer almaz.</p>
         <label>Karar notu (zorunlu)</label>
         <textarea name="not" required placeholder="Bu kararı neden veriyorum?"></textarea>
         <label>Bu kararda hangi kaynaklara baktım?</label>
         <div class="checks">
           {% for k in ['resmi','haber','kullanici','ai'] %}<label><input type="checkbox" name="kaynak" value="{{ k }}"> {{ SOURCE_LABELS[k] }}</label>{% endfor %}
         </div>
-        <button class="btn" style="margin-top:14px;width:100%">Sanal emri gönder</button>
+        <button class="btn" id="emirgonder" style="margin-top:14px;width:100%">Sanal emri gönder</button>
       </form>
     </div>
     <div class="card">
@@ -132,7 +139,19 @@ const CASH = {{ s.cash|round(2) }}, AVAIL = {{ avail|tojson }};
 const fonsec = document.getElementById('fonsec'), yon = document.getElementById('yon'), tutar = document.getElementById('tutar'),
       hepsi = document.getElementById('hepsi'), quick = document.getElementById('quick');
 function trn(x, d){ return Number(x).toLocaleString('tr-TR', {maximumFractionDigits: d}); }
+function filtrele(){
+  // Satışta yalnızca sanal portföyde satılabilir payı olan fonlar listelenir (bankadaki fonlar sanal olarak satılamaz)
+  if (!fonsec) return;
+  const y = yon.value; let ilk = null;
+  [...fonsec.options].forEach(op => { const ok = y === 'AL' || (AVAIL[op.value] || 0) > 0;
+    op.hidden = !ok; op.disabled = !ok; if (ok && !ilk) ilk = op; });
+  if (fonsec.selectedOptions[0] && fonsec.selectedOptions[0].disabled && ilk) fonsec.value = ilk.value;
+  const yok = y === 'SAT' && !ilk;
+  document.getElementById('satyok').style.display = yok ? '' : 'none';
+  document.getElementById('emirgonder').disabled = yok;
+}
 function upd(){
+  filtrele();
   const o = fonsec ? fonsec.querySelector('option:checked') : null; const y = yon.value;
   document.querySelectorAll('#yonseg button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
   document.getElementById('tutarlbl').textContent = y === 'AL' ? 'Tutar (TL)' : 'Pay adedi';
@@ -165,7 +184,7 @@ function emirAc(code, y){
   setTimeout(() => tutar.focus(), 300); return false;
 }
 upd();
-{% if gecmis|length > 1 %}cizgiGrafik(document.getElementById('pchart'), {{ gecmis|tojson }}.map(d => ({date: d.date, v: d.total})),
+{% if gecmis|length > 1 and not (evre and evre.evreler) %}cizgiGrafik(document.getElementById('pchart'), {{ gecmis|tojson }}.map(d => ({date: d.date, v: d.total})),
   {ref: 100000, refLabel: 'başlangıç', tip: v => '₺' + v.toLocaleString('tr-TR', {minimumFractionDigits: 2, maximumFractionDigits: 2})});{% endif %}
 </script>
 {% endblock %}

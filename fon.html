@@ -83,7 +83,9 @@
       <h2>Sanal olarak dene</h2>
       <p class="note">Sanal bakiye: <b>{{ cash|tl }} TL</b></p>
       {% if holding %}<p class="note">Elindeki: <b>{{ holding.units|tl(4) }}</b> pay · {{ holding.value|tl }} TL</p>{% endif %}
-      {% if f.tracked %}<a class="btn" href="{{ url_for('portfoy', fon=f.code) }}">Sanal emir ver →</a>
+      {% if f.tracked %}<div class="sanalbtns"><button type="button" class="btn buy" onclick="emirAc('AL')">Sanal al</button>
+        {% if holding and holding.available_units > 0 %}<button type="button" class="btn sell" onclick="emirAc('SAT')">Sanal sat</button>{% endif %}</div>
+        <p class="mini" style="margin:8px 0 0">Emir bu sayfadan verilir, sayfa değişmez. Tüm emirlerin: <a href="{{ url_for('portfoy') }}">Sanal portföy →</a></p>
       {% else %}<p class="note" style="margin:0 0 10px">Bu fonu sanal olarak denemek için önce takibe al.</p>
       <form class="inline" method="post" action="{{ url_for('veri_tefas_ekle', code=f.code) }}"><button class="btn">☆ Takibe al ve dene</button></form>{% endif %}
       <p class="note" style="margin-top:10px">Gerçek para kullanılmaz. Emir, fonun valör kuralına göre gerçekleşir.</p>

@@ -1,6 +1,6 @@
 // MERCEK service worker: uygulama gibi yüklenebilmesi için. Sayfalar her zaman ağdan gelir (fiyatlar güncel kalsın);
 // yalnızca stil, betik ve ikonlar önbelleğe alınır. İnternet yoksa kısa bir "çevrimdışı" sayfası gösterilir.
-const CACHE = 'mercek-v2';
+const CACHE = 'mercek-v3';
 const ASSETS = ['/static/style.css', '/static/kenar.js', '/static/grafik.js', '/static/form.js', '/static/logo.svg', '/static/ikon-192.png'];
 const OFFLINE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>MERCEK</title><body style="font-family:system-ui;background:#f6f7f0;color:#20543f;display:grid;place-items:center;height:100vh;margin:0;text-align:center">' +

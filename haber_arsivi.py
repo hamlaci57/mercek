@@ -2,7 +2,7 @@
 
 Metinler kaynakların kısa özetidir (birebir alıntı değildir); her kaydın kaynağı ve linki vardır.
 Yeni haberleri Veri yönetimi > "KAP / haber kaydı ekle" bölümünden ekleyebilirsin.
-Derleme tarihi: 8 Aralık 2026.
+Derleme tarihi: 8 Aralık 2026 (Dünya Varlık / AAL kayıtları 16 Aralık 2026'da eklendi).
 """
 import db
 
@@ -73,12 +73,26 @@ ITEMS = [
      "Tera Portföy, 16 Eylül 2026'da TP2 ve THF fonlarının katılma payı iade ödemelerinde temerrüt oluştuğunu "
      "KAP'ta açıkladı. Ertesi gün SPK tasfiye kararı aldı.",
      "https://fonoloji.com/spk-tasfiye", "dogrudan"),
+    # --- Aralık 2026 eki: Dünya Varlık Yönetim temerrüdü (fon fiyatlarına yansıyan karşılıklar) ---
+    ("2026-11-11 18:00", None, "haber", "KAP bildirimleri (Fintables derlemesi)",
+     "Dünya Varlık Yönetim kupon ödemelerini yapamadı; birçok fon karşılık ayırdı",
+     "Dünya Varlık Yönetim A.Ş., 11 Kasım 2026'da vadesi gelen tahvil ve finansman bonosu kupon ödemelerini "
+     "gerçekleştiremediğini KAP'ta duyurdu. TSPB'nin karşılık yönergesi gereği bu şirketin borçlanma araçlarını "
+     "taşıyan para piyasası ve serbest fonlar, bu varlıklar için %100'e varan karşılık ayırdı; değer kaybı fon "
+     "fiyatlarına yansıdı.",
+     "https://fintables.com/borsa-haber-akisi/ff53936a-1e00-4b65-b987-ed19645a4364/rop-genel-aciklama", "dolayli"),
+    ("2026-11-12 09:18", "AAL", "resmi", "KAP · Ata Portföy",
+     "AAL: Dünya Varlık borçlanma araçları için %100 karşılık ayrıldı",
+     "Dünya Varlık Yönetim A.Ş.'nin 11 Kasım 2026 tarihli kupon ödemesini yapamaması üzerine Ata Portföy, AAL "
+     "fonunun portföyündeki bu şirkete ait iki borçlanma aracı (TRFDVYS22713 ve TRFDVYS32712, toplam 20 milyon TL "
+     "nominal) için %100 karşılık ayırdı. Karşılık, fonun 12 Kasım 2026 tarihli birim pay fiyatına yansıtıldı.",
+     "https://www.kap.org.tr/tr/Bildirim/1697442", "dogrudan"),
 ]
 
 
 def load():
     """Arşivi bir kez yükler (aynı kayıt iki kez eklenmez)."""
-    if db.get_setting("haber_arsivi") == "v1":
+    if db.get_setting("haber_arsivi") == "v2":
         return 0
     n = 0
     for i, (date, code, st, src, title, content, url, lvl) in enumerate(ITEMS):
@@ -88,6 +102,6 @@ def load():
                   external_id,is_demo) VALUES(?,?,?,?,?,?,?,?,?,0)""",
                (code, st, src, title, content, url, date, lvl, f"arsiv:{i}"))
         n += 1
-    db.set_setting("haber_arsivi", "v1")
+    db.set_setting("haber_arsivi", "v2")
     db.log("GÜNDEM", f"Haber arşivinden {n} kayıt eklendi")
     return n

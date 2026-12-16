@@ -1,0 +1,49 @@
+{# Portföy evreleri: grafik + her evrenin "neden böyle oldu?" açıklaması. Parametreler: evre, evre_baslik, evre_alt #}
+{% if evre and evre.seri|length > 2 %}
+<div class="card evrekart">
+  <div class="cardhead"><h2>{{ evre_baslik }}</h2><span class="mini">{{ evre_alt }}</span></div>
+  <svg class="chart" id="evrechart"></svg>
+  <script type="application/json" id="evredata">{{ {"seri": evre.seri, "tur": evre.tur,
+    "bands": evre.evreler|map(attribute="i0")|list, "ends": evre.evreler|map(attribute="i1")|list,
+    "yon": evre.evreler|map(attribute="yon")|list}|tojson }}</script>
+  <div class="evrelegend mini"><span><i class="yukselis"></i>yükseliş</span><span><i class="dusus"></i>düşüş</span><span><i class="yatay"></i>yatay</span>
+    <span>· grafikteki numaraya dokun, o evrenin açıklamasına gidersin</span></div>
+  {% if evre.ozet %}<p class="evreozet"><b>Özet:</b> {{ evre.ozet }}</p>{% endif %}
+  {% if evre.varsayim %}<p class="mini">{{ evre.varsayim|join(', ') }} için ekstrede yalnızca elde kalan adet olduğu için bu
+    fon(lar)ın dönem boyunca aynı adetle tutulduğu varsayıldı.</p>{% endif %}
+
+  {% set dus = evre.evreler|selectattr('yon', 'equalto', 'dusus')|list %}
+  {% set en_kotu = (dus|sort(attribute='tl')|first).no if dus else 0 %}
+  {% for e in evre.evreler|reverse %}
+  <details class="evre {{ e.yon }}" id="evre-{{ e.no }}" {{ 'open' if e.no == evre.evreler|length or e.no == en_kotu }}>
+    <summary>
+      <span class="evreno">{{ e.no }}</span>
+      <span class="evrebas"><b>{{ e.ad|capitalize }}</b> · {{ e.d0[8:10] }}.{{ e.d0[5:7] }} – {{ e.d1[8:10] }}.{{ e.d1[5:7] }}.{{ e.d1[:4] }}
+        {% if e.no == evre.evreler|length %}<span class="pill">şu an</span>{% endif %}{% if e.no == en_kotu %}<span class="pill sert">en büyük düşüş</span>{% endif %}</span>
+      <span class="evretl {{ 'up' if e.tl >= 0 else 'down' }}">{{ '+' if e.tl >= 0 else '−' }}₺{{ e.tl|abs|tl }}<br><span class="mini">{{ '+' if e.pct >= 0 else '−' }}%{{ e.pct|abs|round(2)|string|replace('.', ',') }}</span></span>
+    </summary>
+    <div class="evreic">
+      {% for m in e.metin %}<p>{{ m }}</p>{% endfor %}
+      {% if e.katki|length > 1 %}
+      <div class="evrekatki">
+        {% set mx = e.katki|map(attribute='tl')|map('abs')|max %}
+        {% for k in e.katki %}<div class="ek"><a href="{{ url_for('fon', code=k.code) }}"><b>{{ k.code }}</b></a>
+          <div class="ekbar"><i class="{{ 'up' if k.tl >= 0 else 'down' }}" style="width:{{ (k.tl|abs / mx * 100) if mx else 0 }}%"></i></div>
+          <span class="{{ 'up' if k.tl >= 0 else 'down' }}">{{ '+' if k.tl >= 0 else '−' }}₺{{ k.tl|abs|tl }}</span>
+          <span class="mini">{% if k.pct is not none %}fiyat {{ '+' if k.pct >= 0 else '−' }}%{{ k.pct|abs|round(2)|string|replace('.', ',') }}{% endif %}</span></div>{% endfor %}
+      </div>{% endif %}
+      {% if e.sert %}<p class="mini evresert">📍 <b>{{ "En güçlü gün" if e.yon == "yukselis" else "En sert gün" }}: {{ e.sert.date[8:10] }}.{{ e.sert.date[5:7] }}</b> ({{ '+' if e.sert.tl >= 0 else '−' }}₺{{ e.sert.tl|abs|tl }}){% if e.sert.fon %} · o gün {{ e.sert.fon }}{% if e.sert.fon_pct is not none %} {{ '+' if e.sert.fon_pct >= 0 else '−' }}%{{ e.sert.fon_pct|abs|round(2)|string|replace('.', ',') }}{% endif %}{% endif %}</p>
+        {% for it in e.sert.kayit %}{% include "_evre_kayit.html" %}{% endfor %}{% endif %}
+      {% if e.surucu and e.yon != 'yatay' %}<p class="mini"><span class="chip ai">Olası etken</span> {{ e.surucu.code }} bir {{ e.surucu.tur|lower }}. {{ e.surucu.text }}</p>{% endif %}
+      {% if e.kayit %}<h4>O tarihlerdeki kayıtlar</h4>{% for it in e.kayit %}{% include "_evre_kayit.html" %}{% endfor %}
+      {% elif e.yon == 'dusus' %}<p class="mini">Bu tarihlerde sistemde bu fonlara ait resmî açıklama ya da haber yok. Fonun KAP sayfasındaki
+        "Genel Açıklama" bildirimlerine bakmak, nedeni anlamanın en güvenilir yolu.</p>{% endif %}
+      {% if e.piyasa %}<h4>Aynı günlerde piyasa gündemi</h4>{% for it in e.piyasa %}{% include "_evre_kayit.html" %}{% endfor %}{% endif %}
+      {% if e.islemler %}<h4>Bu evredeki işlemlerin</h4><ul class="mini">{% for d, t in e.islemler %}<li>{{ d[8:10] }}.{{ d[5:7] }} · {{ t }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </details>
+  {% endfor %}
+  <p class="mini" style="margin-bottom:0">Evreler gerçek TEFAS fiyatlarından otomatik çıkarılır. Bir fiyat hareketinin kesin nedeni bilinemez;
+    “olası etken” fon türünün genel davranışıdır, kayıtlar ise o tarihlerde sistemde bulunan açıklama ve haberlerdir. Yatırım tavsiyesi değildir.</p>
+</div>
+{% endif %}

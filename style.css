@@ -550,3 +550,40 @@ html[data-theme=dark] .mbpanel{background:#18211c}
 html[data-theme=dark] .mbgrid a{background:#1d2721}
 html[data-theme=dark] .mbgrid a.on{background:#223122;color:#b9e48f}
 html[data-theme=dark] .mobilebar button.on{background:#223122;color:#b9e48f}
+/* ---- Portföy evreleri ---- */
+.eb.yukselis{fill:#11845b;opacity:.08}.eb.dusus{fill:#c0392b;opacity:.09}.eb.yatay{fill:#8a96a3;opacity:.07}
+.ebc.yukselis{fill:#11845b}.ebc.dusus{fill:#c0392b}.ebc.yatay{fill:#8a96a3}
+.evrelegend{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 2px}.evrelegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.evrelegend i.yukselis{background:#cfe9dc}.evrelegend i.dusus{background:#f3d2cd}.evrelegend i.yatay{background:#e3e6e9}
+.evreozet{background:#f6f8f2;border-radius:12px;padding:10px 14px;margin:10px 0}
+details.evre{border:1px solid #e6eae1;border-left:5px solid #8a96a3;border-radius:14px;margin-top:10px;background:#fff}
+details.evre.yukselis{border-left-color:#11845b}details.evre.dusus{border-left-color:#c0392b}
+details.evre>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px}
+details.evre>summary::-webkit-details-marker{display:none}
+.evreno{flex:none;width:28px;height:28px;border-radius:50%;background:#8a96a3;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
+.evre.yukselis .evreno{background:#11845b}.evre.dusus .evreno{background:#c0392b}
+.evrebas{flex:1;min-width:0}.evrebas .pill{margin-left:6px;font-size:10.5px}.evrebas .pill.sert{background:#fbe3df;color:#9b2c1f}
+.evretl{text-align:right;font-weight:800;white-space:nowrap}
+.evreic{padding:0 16px 14px 54px}.evreic p{margin:6px 0}.evreic h4{margin:12px 0 4px;font-size:13px}
+.evrekatki{margin:8px 0}.ek{display:grid;grid-template-columns:56px minmax(0,1fr) 110px 110px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.ekbar{height:8px;background:#f0f2ee;border-radius:8px;overflow:hidden}.ekbar i{display:block;height:100%;border-radius:8px}
+.ekbar i.up{background:#11845b}.ekbar i.down{background:#c0392b}
+.evresert{background:#fff6e8;border-radius:10px;padding:6px 10px}
+.evrekayit{border-left:3px solid #d6dccf;padding:4px 0 4px 10px;margin:6px 0;font-size:13.5px}
+.evrekayit.resmi{border-left-color:var(--resmi,#2b6cb0)}.evrekayit.haber{border-left-color:var(--haber,#7a5af8)}.evrekayit.kullanici{border-left-color:var(--kullanici,#d9822b)}
+.evrekayit .chip{font-size:10.5px}
+@media (max-width:700px){.evreic{padding:0 12px 12px 14px}.ek{grid-template-columns:48px minmax(0,1fr) 90px}.ek .mini{display:none}}
+/* Emir geçmişi: kendi içinde kayar */
+.scrollbox{max-height:420px;overflow:auto;border:1px solid #edf0ea;border-radius:12px}
+.scrollbox table{margin:0}.scrollbox th{position:sticky;top:0;background:#fff;z-index:1;box-shadow:0 1px 0 #e6eae1}
+/* Karşılaştır: neden? */
+.neden{border-left:5px solid #8a96a3}.neden.olagandisi{border-left-color:#c0392b}
+.neden .nedenbas{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.nedenfark{background:#fff6e8;border-radius:12px;padding:12px 14px;margin-bottom:4px}
+.sanalbtns{display:flex;gap:8px;flex-wrap:wrap}.sanalbtns .btn{flex:1;text-align:center}
+html[data-theme=dark] details.evre{background:#18211c;border-color:#2a352e}
+html[data-theme=dark] .evreozet{background:#1d2721}
+html[data-theme=dark] .evresert,html[data-theme=dark] .nedenfark{background:#2a2418}
+html[data-theme=dark] .ekbar{background:#25302a}
+html[data-theme=dark] .scrollbox{border-color:#2a352e}html[data-theme=dark] .scrollbox th{background:#151d18;box-shadow:0 1px 0 #2a352e}
+html[data-theme=dark] .evrelegend i.yukselis{background:#1f4a37}html[data-theme=dark] .evrelegend i.dusus{background:#5a2620}html[data-theme=dark] .evrelegend i.yatay{background:#36403a}
