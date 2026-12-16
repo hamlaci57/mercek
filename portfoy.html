@@ -13,6 +13,23 @@
   <div class="stat"><span class="k">Sanal getiri</span><span class="v {{ 'up' if s.pl>=0 else 'down' }}">{{ s.pl_pct|pct }}</span></div>
 </div>
 
+{% if reel %}
+<div class="card reelkart">
+  <div class="reelrow">
+    <div><span class="k">Sanal getirin</span><b class="{{ 'up' if reel.nominal >= 0 else 'down' }}">{{ '+' if reel.nominal >= 0 else '−' }}%{{ reel.nominal|abs|round(2)|string|replace('.', ',') }}</b></div>
+    <div class="reelop">−</div>
+    <div><span class="k">Aynı dönemde enflasyon</span><b>%{{ reel.enf|round(2)|string|replace('.', ',') }}</b></div>
+    <div class="reelop">=</div>
+    <div><span class="k">Reel (gerçek) getirin</span><b class="{{ 'up' if reel.reel >= 0 else 'down' }}">{{ '+' if reel.reel >= 0 else '−' }}%{{ reel.reel|abs|round(2)|string|replace('.', ',') }}</b></div>
+  </div>
+  <p class="mini" style="margin:6px 0 0">{{ reel.d0[8:10] }}.{{ reel.d0[5:7] }}.{{ reel.d0[:4] }} (ilk emrin) – bugün.
+    {% if reel.reel >= 0 %}Sanal paranın alım gücü bu dönemde arttı.{% else %}Sanal paran TL olarak {{ 'arttı' if reel.nominal >= 0 else 'azaldı' }} ama alım gücü enflasyonun gerisinde kaldı.{% endif %}
+    {% if reel.tahmini %}Son ayın enflasyonu henüz açıklanmadığı için bir önceki ayın oranı varsayıldı.{% endif %}
+    (Yaklaşık hesap; "−" işareti basit çıkarma değil, aşağıdaki formüldür.)</p>
+  {% include "_reel_acikla.html" %}
+</div>
+{% endif %}
+
 <div class="side">
   <div>
     {% if evre and evre.evreler %}
@@ -42,6 +59,7 @@
     </div>
 
     {% include "_portfoy_risk.html" %}
+    {% include "_kararlar.html" %}
     {% if summary %}
     <div class="card" style="border-left:4px solid var(--ai)">
       <h2>Öğrenme özeti</h2>

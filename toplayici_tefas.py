@@ -158,3 +158,62 @@ def connection_test():
         except Exception as e:  # noqa
             steps.append(("err", f"Fiyat çekilemedi: {type(e).__name__}: {str(e)[:200]}"))
     return steps
+
+
+# ------------------------------------------------------------------ Varlık dağılımı
+# TEFAS fon sayfasındaki "portföy dağılımı" verisi (yüzde). Uç nokta, TEFAS'ın kendi sitesinin kullandığı herkese
+# açık JSON adresidir (fiyatlarla aynı yöntem); fon başına günde en fazla bir istek yapılır.
+DAGILIM_UC = "https://www.tefas.gov.tr/api/funds/dagilimSiraliGetirT"
+_DAGILIM_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+    "Content-Type": "application/json", "Accept": "application/json, text/plain, */*",
+    "Origin": "https://www.tefas.gov.tr", "Referer": "https://www.tefas.gov.tr/tr/fon-verileri",
+}
+
+
+def collect_allocation(code, kind=None):
+    """Fonun en güncel varlık dağılımını çeker: {anahtar: yüzde} ve tarih. Bulamazsa (None, None)."""
+    import requests
+    code = code.upper()
+    if kind is None:
+        r = db.q("SELECT kind FROM tefas_funds WHERE code=?", (code,), one=True)
+        kind = (r["kind"] if r and r["kind"] else "YAT")
+    end = date.today()
+    start = end - timedelta(days=14)
+    body = {"fonTipi": kind, "fonKodu": code, "aramaMetni": None, "fonTurKod": None, "fonGrubu": None,
+            "sfonTurKod": None, "fonTurAciklama": None, "kurucuKod": None,
+            "basTarih": start.strftime("%Y%m%d"), "bitTarih": end.strftime("%Y%m%d"), "basSira": 1, "bitSira": 100000,
+            "dil": "TR", "sFonTurKod": "", "fonKod": "", "fonGrup": "", "fonUnvanTip": ""}
+    if _is_guest_request() and not _GUEST_LOCK.acquire(blocking=False):
+        raise RuntimeError("TEFAS şu an meşgul")
+    try:
+        res = requests.post(DAGILIM_UC, json=body, headers=_DAGILIM_HEADERS, timeout=15)
+        res.raise_for_status()
+        rows = (res.json() or {}).get("resultList") or []
+    finally:
+        if _is_guest_request():
+            try:
+                _GUEST_LOCK.release()
+            except RuntimeError:
+                pass
+    rows = [r for r in rows if (r.get("fonKodu") or code).upper() == code]
+    if not rows:
+        return None, None
+    row = max(rows, key=lambda r: str(r.get("tarih") or ""))
+    data = {}
+    for k, v in row.items():
+        if k in ("fonKodu", "fonUnvan", "tarih", "rn", "fonTipi", "bilFiyat"):
+            continue
+        try:
+            x = float(str(v).replace(",", ".")) if isinstance(v, str) else float(v)
+        except (TypeError, ValueError):
+            continue
+        if x > 0.0001:
+            data[k] = round(x, 4)
+    t = str(row.get("tarih") or "")
+    if t.isdigit() and len(t) >= 13:            # milisaniye zaman damgası gelirse
+        from datetime import datetime
+        t = datetime.fromtimestamp(int(t) / 1000).date().isoformat()
+    elif len(t) == 8 and t.isdigit():
+        t = f"{t[:4]}-{t[4:6]}-{t[6:]}"
+    return data, t[:10] or end.isoformat()

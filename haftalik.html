@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Haftalık özet{% endblock %}
+{% block h1 %}Haftalık özet{% endblock %}
+{% block sub %}{{ o.d0[8:10] }}.{{ o.d0[5:7] }} – {{ o.d1[8:10] }}.{{ o.d1[5:7] }}.{{ o.d1[:4] }} · son 7 günde fonlarında ne oldu?{% endblock %}
+{% block content %}
+{% set yukari = o.toplam_tl >= 0 %}
+<section class="card haftabas {{ 'zup' if yukari else 'zdown' }}">
+  {% if o.hareket %}
+  <span class="mini">Bu hafta fonlarının toplam etkisi</span>
+  <div class="gzbig {{ 'up' if yukari else 'down' }}">{{ '+' if yukari else '−' }}₺{{ o.toplam_tl|abs|tl }}</div>
+  <div class="haftagrup">{% for g in o.gruplar %}<span><b>{{ g.src }}</b> {{ '+' if g.tl >= 0 else '−' }}₺{{ g.tl|abs|tl }} ({{ '+' if g.pct >= 0 else '−' }}%{{ g.pct|abs|round(2)|string|replace('.', ',') }})</span>{% endfor %}</div>
+  {% else %}
+  <p style="margin:0">Henüz fonun yok, bu yüzden portföy hareketi gösterilemiyor. <a href="{{ url_for('portfoy') }}">Sanal portföyde</a> bir fon alarak başlayabilirsin.</p>
+  {% endif %}
+</section>
+
+<div class="grid g2 haftagrid">
+  <div>
+    {% if o.hareket %}
+    <section class="card">
+      <h2>Fon fon bu hafta</h2>
+      {% set mx = o.hareket|map(attribute='tl')|map('abs')|max %}
+      {% for h in o.hareket|reverse %}
+      <div class="ek"><a href="{{ url_for('fon', code=h.code) }}"><b>{{ h.code }}</b></a>
+        <div class="ekbar"><i class="{{ 'up' if h.tl >= 0 else 'down' }}" style="width:{{ (h.tl|abs / mx * 100) if mx else 0 }}%"></i></div>
+        <span class="{{ 'up' if h.tl >= 0 else 'down' }}">{{ '+' if h.tl >= 0 else '−' }}₺{{ h.tl|abs|tl }}</span>
+        <span class="mini">{{ h.src }} · {{ '+' if h.pct >= 0 else '−' }}%{{ h.pct|abs|round(2)|string|replace('.', ',') }}</span></div>
+      {% endfor %}
+      <p class="mini" style="margin-bottom:0">Neden böyle olduğunu evre evre görmek için: <a href="{{ url_for('portfoy') }}">Sanal portföy</a>{% if not ornek %} · <a href="{{ url_for('fonlarim') }}">Fonlarım</a>{% endif %}.</p>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>Fonlarına dair resmî açıklamalar</h2>
+      {% for it in o.resmi %}{% include "_evre_kayit.html" %}
+      {% else %}<p class="mini">Bu hafta fonların için sistemde resmî açıklama yok.</p>{% endfor %}
+      {% if o.haber %}<h3 style="font-size:15px;margin:14px 0 4px">Haberler</h3>{% for it in o.haber %}{% include "_evre_kayit.html" %}{% endfor %}{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="cardhead"><h2>Söylenti kontrolü</h2><span class="mini">son 30 gün · doğrulanmamış iddialar ve sonra olanlar</span></div>
+      {% for s in o.soylenti %}
+      <div class="soylenti">
+        <span class="chip kullanici">Doğrulanmamış</span> <span class="mini">{{ s.published_at[8:10] }}.{{ s.published_at[5:7] }} · {{ s.fund_code }}</span>
+        <p class="kararnot" style="margin:4px 0">“{{ s.content or s.title }}”</p>
+        <p class="mini" style="margin:0">İddia: <b>{{ 'düşecek' if s.yon == 'dusus' else 'yükselecek' }}</b> → Gerçekte {{ s.son[8:10] }}.{{ s.son[5:7] }}'e kadar
+          <b class="{{ 'up' if s.ch >= 0 else 'down' }}">{{ '+' if s.ch >= 0 else '−' }}%{{ s.ch|abs|round(2)|string|replace('.', ',') }}</b>
+          {% if s.tuttu %}· <span class="pill">iddia yönünde gitti</span>{% else %}· <span class="pill sert">iddia tutmadı</span>{% endif %}</p>
+      </div>
+      {% else %}<p class="mini">Son 30 günde fonların hakkında yön iddiası içeren doğrulanmamış yorum yok.</p>{% endfor %}
+      <p class="mini" style="margin-bottom:0">Tutan bir iddia, iddia sahibinin bir şey bildiğini göstermez: piyasa her gün ya iner ya çıkar. Önemli olan iddianın bir kaynağa dayanıp dayanmadığıdır.</p>
+    </section>
+  </div>
+
+  <div>
+    <section class="card {{ 'tint-cream' if o.bekleyen }}">
+      <h2>Kararlarına geri dön</h2>
+      {% if o.bekleyen %}<p style="margin:0 0 8px"><b>{{ o.bekleyen|length }}</b> kararının üzerinden 30 gün geçti.</p>
+        {% for k in o.bekleyen[:3] %}<p class="mini" style="margin:4px 0">• {{ k.fund_code }} {{ 'alımı' if k.side == 'AL' else 'satışı' }} ({{ k.exec_date[8:10] }}.{{ k.exec_date[5:7] }}): “{{ k.note[:70] }}{{ '…' if k.note|length > 70 }}”</p>{% endfor %}
+        <a class="btn sm" href="{{ url_for('portfoy') }}#kararlar" style="margin-top:8px">Gözden geçir →</a>
+      {% else %}<p class="mini" style="margin:0">Gözden geçirme zamanı gelen kararın yok. Sanal emirlerin 30. gününde burada hatırlatılır.</p>{% endif %}
+    </section>
+
+    {% if o.valor %}
+    <section class="card">
+      <h2>Valör bekleyen emirlerin</h2>
+      {% for v in o.valor %}<p class="mini" style="margin:4px 0">• {{ v.fund_code }} {{ 'alım' if v.side == 'AL' else 'satış' }} · {{ (v.exec_date or '')[8:10] }}.{{ (v.exec_date or '')[5:7] }} veya sonrasında gerçekleşecek</p>{% endfor %}
+    </section>
+    {% endif %}
+
+    {% if o.bildirim %}
+    <section class="card">
+      <h2>Bu hafta tetiklenen uyarıların</h2>
+      {% for n in o.bildirim %}<p class="mini" style="margin:4px 0">• {{ n.text }}</p>{% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="card tint-lime">
+      <span class="pill">HAFTANIN İPUCU</span>
+      <h3 style="margin:8px 0 4px">{{ o.ipucu[0] }}</h3>
+      <p style="margin:0">{{ o.ipucu[1] }}</p>
+      <p class="mini" style="margin-bottom:0">Daha fazlası için: <a href="{{ url_for('test') }}">Finansal okuryazarlık mini testi</a> · <a href="{{ url_for('ai') }}">Mercek AI'ya sor</a></p>
+    </section>
+  </div>
+</div>
+<p class="mini">Haftalık özet her hafta başında yenilenir ve zilde bildirim olarak gelir. Hesaplar gerçek TEFAS fiyatlarıyla yapılır; yatırım tavsiyesi değildir.</p>
+{% endblock %}

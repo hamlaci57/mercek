@@ -100,6 +100,12 @@ CREATE TABLE IF NOT EXISTS notifications (
     created_at TEXT,
     read INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS fund_alloc (      -- fonun varlık dağılımı (TEFAS), günde en fazla bir kez yenilenir
+    code TEXT PRIMARY KEY,
+    date TEXT,
+    data TEXT,
+    fetched_at TEXT
+);
 CREATE TABLE IF NOT EXISTS quiz_attempts (  -- finansal okuryazarlık mini testi
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     owner TEXT DEFAULT 'me',
@@ -141,6 +147,9 @@ def init():
         ocols = [r[1] for r in con.execute("PRAGMA table_info(orders)")]
         if "owner" not in ocols:   # sanal portföy: her ziyaretçinin kendi emirleri ("me" = site sahibi)
             con.execute("ALTER TABLE orders ADD COLUMN owner TEXT DEFAULT 'me'")
+        for col in ("ders", "tekrar", "ders_at"):   # Kararlarına geri dön: kararın sonradan gözden geçirilmesi
+            if col not in ocols:
+                con.execute(f"ALTER TABLE orders ADD COLUMN {col} TEXT")
         if "sentiment_manual" not in cols:
             con.execute("ALTER TABLE items ADD COLUMN sentiment_manual INTEGER DEFAULT 0")
         # Gizlilik: eski sürümden kalan kullanıcı adlarını ve tweet linklerini temizle

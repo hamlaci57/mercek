@@ -1,0 +1,26 @@
+{# Varlık dağılımı kartı. Parametre: dg (dagilim.getir sonucu) #}
+{% if dg %}
+<div class="card dagilimkart">
+  <div class="cardhead"><h2>Varlık dağılımı</h2><span class="mini">{{ dg.kaynak }} · {{ dg.tarih[8:10] }}.{{ dg.tarih[5:7] }}.{{ dg.tarih[:4] }} itibarıyla · fonun parası hangi araçlarda?</span></div>
+  <div class="dgust">
+    {% set ns = namespace(acc=0, stops=[]) %}
+    {% for r in dg.satirlar %}{% set ns.stops = ns.stops + [r.renk ~ ' ' ~ ns.acc ~ '% ' ~ (ns.acc + r.pct) ~ '%'] %}{% set ns.acc = ns.acc + r.pct %}{% endfor %}
+    <div class="donut" style="background:conic-gradient({{ ns.stops|join(', ') }})" role="img" aria-label="Varlık dağılımı halkası">
+      <div class="donutic"><b>%{{ dg.satirlar[0].pct|round(1)|string|replace('.', ',') }}</b><span>{{ dg.satirlar[0].ad }}</span></div></div>
+    <div class="dglist">
+      {% for r in dg.satirlar %}
+      <details class="dgsatir">
+        <summary><i style="background:{{ r.renk }}"></i><span class="dgad">{{ r.ad }}</span><b>%{{ r.pct|round(2)|string|replace('.', ',') }}</b></summary>
+        <div class="dgbar"><span style="width:{{ r.pct }}%;background:{{ r.renk }}"></span></div>
+        {% if r.aciklama %}<p class="mini">{{ r.aciklama }}</p>{% endif %}
+      </details>
+      {% endfor %}
+      <p class="mini" style="margin:6px 0 0">Bir satıra dokun: o aracın ne olduğunu sade bir dille gör.</p>
+    </div>
+  </div>
+  <div class="dggrup">{% for g in dg.gruplar %}<span style="flex:{{ g.pct }} 1 0;background:{{ g.renk }}" title="{{ g.ad }} %{{ g.pct|round(1) }}"></span>{% endfor %}</div>
+  <div class="dggrupad mini">{% for g in dg.gruplar if g.pct >= 1 %}<span><i style="background:{{ g.renk }}"></i>{{ g.ad }} %{{ g.pct|round(1)|string|replace('.', ',') }}</span>{% endfor %}</div>
+  {% for y in dg.yorum %}<p class="dgyorum">{{ y }}</p>{% endfor %}
+  <p class="mini" style="margin-bottom:0">Dağılım her gün değişebilir; fonun izahnamesindeki sınırlar içinde yönetici tarafından belirlenir. Yatırım tavsiyesi değildir.</p>
+</div>
+{% endif %}

@@ -57,6 +57,22 @@
       {% for c, p in cats %}<div class="row mini" style="margin-top:8px"><span>{{ c }}</span><b>%{{ p|round|int }}</b></div><div class="bar"><i style="width:{{ p }}%"></i></div>{% endfor %}
       {% endif %}
     </section>
+    {% if reel %}
+    <section class="card reelkart">
+      <div class="cardhead"><h3>Enflasyondan sonra ne kazandın?</h3><span class="mini">{{ 'örnek portföy · ' if ornek }}alış tarihinden bugüne</span></div>
+      <div class="reelrow">
+        <div><span class="k">Kâr / zarar (TL olarak)</span><b class="{{ 'up' if reel.nominal_tl >= 0 else 'down' }}">{{ '+' if reel.nominal_tl >= 0 else '−' }}₺{{ reel.nominal_tl|abs|tl }}</b><span class="mini">{{ '+' if reel.nominal >= 0 else '−' }}%{{ reel.nominal|abs|round(2)|string|replace('.', ',') }}</span></div>
+        <div class="reelop">→</div>
+        <div><span class="k">Enflasyonun götürdüğü</span><b class="down">−₺{{ reel.enf_kayip|abs|tl }}</b></div>
+        <div class="reelop">→</div>
+        <div><span class="k">Reel kâr / zarar</span><b class="{{ 'up' if reel.reel_tl >= 0 else 'down' }}">{{ '+' if reel.reel_tl >= 0 else '−' }}₺{{ reel.reel_tl|abs|tl }}</b><span class="mini">{{ '+' if reel.reel >= 0 else '−' }}%{{ reel.reel|abs|round(2)|string|replace('.', ',') }}</span></div>
+      </div>
+      <p class="mini" style="margin:8px 0 0">"Reel kâr", bugünkü değerinin alış günündeki alım gücüne çevrilmiş hâliyle yatırdığın tutar arasındaki farktır.
+        Birden fazla alımın varsa ilk alış tarihi esas alınır (yaklaşık hesap).{% if reel.tahmini %} Son ayın enflasyonu henüz açıklanmadığından bir önceki ayın oranı varsayıldı.{% endif %}
+        {% if reel.eksik %} {{ reel.eksik|join(', ') }} için alış tarihi enflasyon verisinden eski olduğu için hesaba katılmadı.{% endif %}</p>
+      {% include "_reel_acikla.html" %}
+    </section>
+    {% endif %}
     {% with evre_baslik = "Portföy analizi: kâr / zarar evreleri", evre_alt = ("örnek portföyün " ~ ornek_gun ~ " günlük seyri" if ornek else "yalnızca fiyat değişiminden gelen kâr/zarar · yeni alımlar grafiği zıplatmaz") %}{% include "_evreler.html" %}{% endwith %}
     {% include "_portfoy_risk.html" %}
     {% endif %}

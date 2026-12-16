@@ -23,6 +23,9 @@
     <path d="M31 44l8 13m-17 7 14 2M205 86v19m-9-9h19M51 190v14m-7-7h14" stroke="#f6d98e" stroke-width="4" stroke-linecap="round"/>
   </svg>
 </section>
+<a class="card haftalinki" href="{{ url_for('haftalik_ozet') }}"><span class="hlik">7</span>
+  <span><b>Haftalık özetin hazır</b><br><span class="mini">Son 7 günde fonlarında ne oldu, hangi söylentiler boşa çıktı, hangi kararlarına geri dönme zamanı?</span></span>
+  <span class="hlok">→</span></a>
 {% if ozet %}{% set Z = ozet %}
 <section class="card gozet {{ 'zup' if Z.tl >= 0 else 'zdown' }}">
   <div class="gzleft">

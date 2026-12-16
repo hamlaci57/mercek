@@ -8,7 +8,7 @@
     <section class="card">
       <div class="cardhead"><h2>Bildirimler</h2><span class="mini">{{ notes|length }} kayıt</span></div>
       {% for n in notes %}
-        <a class="bmitem page {{ 'new' if not n.read }}" href="{{ url_for('fon', code=n.fund_code) }}"><span class="bk {{ n.kind }}">{{ {'dusus':'↓','yukselis':'↑','resmi':'R','haber':'H','fiyat_alti':'₺↓','fiyat_ustu':'₺↑'}.get(n.kind, '•') }}</span><span>{{ n.text }}<em>{{ n.created_at }}</em></span></a>
+        <a class="bmitem page {{ 'new' if not n.read }}" href="{{ url_for('haftalik_ozet') if n.kind == 'haftalik' else (url_for('portfoy') ~ '#kararlar' if n.kind == 'karar' else (url_for('fon', code=n.fund_code) if n.fund_code else url_for('uyarilar'))) }}"><span class="bk {{ n.kind }}">{{ {'dusus':'↓','yukselis':'↑','resmi':'R','haber':'H','fiyat_alti':'₺↓','fiyat_ustu':'₺↑','haftalik':'7','karar':'✎'}.get(n.kind, '•') }}</span><span>{{ n.text }}<em>{{ n.created_at }}</em></span></a>
       {% else %}
         <div class="empty"><i>🔔</i>Henüz bildirim yok. Sağdan bir uyarı kur; koşul gerçekleştiğinde burada ve sağ üstteki zilde görünür.</div>
       {% endfor %}

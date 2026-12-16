@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 
 import db
 import fon_profili
-from analiz import DRIVERS, _prices, _std, _title, _tr
+from analiz import DRIVERS, _prices, _std, _title, _tr, iyelik
 
 ONCELIK = {"resmi": 0, "haber": 1, "kullanici": 2, "ai": 3}
 
@@ -190,7 +190,7 @@ def _evrele(dates, cum, ref, contrib, px, trades, max_evre=6, birim="portföyün
                 s += f": fonun fiyatı bu dönemde {'+' if ana['pct'] >= 0 else '−'}%{_tr(abs(ana['pct']), 2)} değişti"
             s += f" ve portföye {('+' if ana['tl'] >= 0 else '−')}₺{_tr(abs(ana['tl']), 2)} etki etti"
             if pay and len(ayni) > 1 and pay < 99.5:
-                s += f" (bu yöndeki değişimin %{_tr(pay, 0)}'i)"
+                s += f" (bu yöndeki değişimin %{iyelik(_tr(pay, 0))})"
             metin.append(s + ".")
             ters = [x for x in katki[1:] if (x["tl"] > 0) != (chg > 0) and abs(x["tl"]) >= abs(chg) * 0.15]
             if ters:
@@ -406,7 +406,7 @@ def karsilastir_neden(rows):
             if acik > 0:
                 oran = min(100, kapanan / acik * 100)
                 fark = (f"{ek_nin(geri['code'])} {ek_nin(ileri['code'])} gerisinde kalmasının (%{_tr(acik, 2)} puan) yaklaşık "
-                        f"%{_tr(oran, 0)}'i {_tarih(geri['gun'])} tarihindeki tek günlük düşüşten geliyor.")
+                        f"%{iyelik(_tr(oran, 0))} {_tarih(geri['gun'])} tarihindeki tek günlük düşüşten geliyor.")
                 if geri["kayit"]:
                     k = geri["kayit"][0]
                     tur = {"resmi": "resmî açıklama", "haber": "haber", "kullanici": "kullanıcı yorumu"}.get(k["source_type"], "kayıt")

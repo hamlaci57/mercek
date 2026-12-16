@@ -525,7 +525,7 @@ def holdings(bank=None):
                     "price_date": lp["date"] if lp else None, "value": value,
                     "pl": (value - cost) if (value is not None and cost) else None,
                     "pl_pct": ((value / cost - 1) * 100) if (value is not None and cost) else None,
-                    "n": h["n"], "last": h["last"]})
+                    "n": h["n"], "last": h["last"], "first": h["first"]})
     return sorted(out, key=lambda r: (r["bank"] == NO_BANK, r["bank"], not r["star"], -(r["value"] or 0)))
 
 

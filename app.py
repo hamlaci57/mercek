@@ -15,6 +15,10 @@ import haber_arsivi
 import mercek_ai
 import analiz
 import evreler
+import enflasyon
+import dagilim
+import haftalik
+import kararlar
 import okuryazarlik
 import uyari
 
@@ -176,10 +180,10 @@ def haberler_guncelle():
 # ama banka verilerini (Fonlarım), Veri yönetimini, Profili göremez ve hiçbir şeyi değiştiremez.
 GUEST_PAGES = {"anasayfa", "fonlar", "fon", "gundem", "ai", "hakkinda", "portfoy", "api_fiyat", "static", "fonlarim",
                "api_kenar", "api_kenar_ara", "uyarilar", "uyari_ekle", "uyari_sil", "bildirim_okundu", "test",
-               "karsilastir", "profil", "pwa_manifest", "pwa_sw",
+               "karsilastir", "profil", "pwa_manifest", "pwa_sw", "haftalik_ozet", "karar_ders",
                "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle"}
 # Misafir de: Mercek AI'ya soru sorabilir, fonu takibe alabilir ve KENDİ sanal portföyünde deneme yapabilir.
-GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle",
+GUEST_POST = {"ai", "emir", "emir_iptal", "portfoy_sifirla", "veri_tefas_ekle", "haberler_guncelle", "karar_ders",
               "uyari_ekle", "uyari_sil", "bildirim_okundu", "test"}
 GUEST_MAX_WATCH = 150
 
@@ -408,7 +412,7 @@ def fon_risk(code):
 
 @app.context_processor
 def inject():
-    return {"SOURCE_LABELS": SOURCE_LABELS, "LEVEL_LABELS": LEVEL_LABELS, "CATEGORIES": CATEGORIES,
+    return {"ENF_KAYNAK": enflasyon.KAYNAK, "SOURCE_LABELS": SOURCE_LABELS, "LEVEL_LABELS": LEVEL_LABELS, "CATEGORIES": CATEGORIES,
             "SENT_LABELS": duygu.LABELS, "sym": sym, "data_status": data_status(), "risk_of": _risk_of,
             "TAGS": tag_labels(), "tag_of": _tag_of, "auto_running": _AUTO["running"],
             "user_name": db.get_setting("kullanici_adi"), "user_initials": _initials(db.get_setting("kullanici_adi")),
@@ -509,6 +513,7 @@ def anasayfa():
     if not is_guest():
         pos += [{"code": h["code"], "value": h["value"], "src": "Banka"} for h in bank]
     ozet = analiz.gunun_ozeti(pos, owner_id())
+    _guvenli(haftalik.bildirim_olustur, owner_id())
     return render_template("anasayfa.html", s=state, funds=funds[:6], n_funds=len(funds), news=news, ozet=ozet,
                            bank=bank, bank_total=bank_total, onboarding=onboarding,
                            show_onboarding=not all(x[3] for x in onboarding), start=db.START_CASH)
@@ -662,6 +667,11 @@ def fon(code):
                            pulse=db.opinion_pulse(code, int(request.args.get("gun", 30) or 30)),
                            summary=mercek_ai.fund_summary(code), holding=holding, cash=state["cash"],
                            gunluk=_guvenli(analiz.gunluk_ozet, code), KINDS=uyari.KINDS,
+                           dagilim=_guvenli(dagilim.getir, code), tufe=enflasyon.TUFE_AYLIK,
+                           olaylar=[{"d": (r["published_at"] or "")[:10], "t": r["source_type"], "b": (r["title"] or r["content"] or "")[:80]}
+                                    for r in items if r["source_type"] in ("resmi", "haber") and r["published_at"]],
+                           reel=_guvenli(enflasyon.fon_reel, [(r["date"], r["price"]) for r in db.q(
+                               "SELECT date, price FROM prices WHERE fund_code=? AND price>0 ORDER BY date", (code,))]),
                            hist=[[r["date"], r["price"]] for r in db.q("SELECT date, price FROM prices WHERE fund_code=? "
                                                                        "AND price>0 ORDER BY date", (code,))],
                            alerts=[dict(a) for a in db.q("SELECT * FROM alerts WHERE owner=? AND fund_code=? AND active=1",
@@ -771,9 +781,38 @@ def portfoy():
     gecmis = analiz.portfoy_gecmisi(owner_id())
     for o in orders:
         o["valor"] = _emir_valor(o)
+    kar = _guvenli(kararlar.liste, owner_id())
     return render_template("portfoy.html", s=state, orders=orders, funds=funds, pre=pre, yon=yon, avail=avail, prisk=prisk, gecmis=gecmis,
                            summary=learning_summary(state), start=db.START_CASH, has_demo=has_demo,
-                           evre=_guvenli(evreler.sanal, owner_id()))
+                           evre=_guvenli(evreler.sanal, owner_id()), karar=kar, karar_ozet=_guvenli(kararlar.ozet, kar or []),
+                           reel=_sanal_reel(orders, state))
+
+
+def _sanal_reel(orders, state):
+    """Sanal portföyün ilk emirden bugüne getirisi, aynı dönemin enflasyonuyla birlikte."""
+    gecerli = [o for o in orders if o["status"] != "IPTAL"]
+    if not gecerli:
+        return None
+    d0 = min(o["order_date"] for o in gecerli)
+    return enflasyon.reel(state["total"] / db.START_CASH - 1, d0, db.today().isoformat())
+
+
+@app.post("/karar/<int:oid>/ders")
+def karar_ders(oid):
+    kararlar.kaydet(owner_id(), oid, request.form.get("ders"), request.form.get("tekrar"))
+    flash("Kararına notunu ekledin. Zamanla bu notlar en iyi öğretmenin olur.", "ok")
+    return redirect(url_for("portfoy") + "#kararlar")
+
+
+@app.route("/haftalik")
+def haftalik_ozet():
+    import banka_pdf
+    ornek = is_guest()
+    bank = _ornek_holdings() if ornek else banka_pdf.holdings()
+    state = db.portfolio_state(owner_id())
+    oz = haftalik.hazirla(owner_id(), state["holdings"], bank, _benim_fonlarim(), ornek_banka=ornek)
+    db.run("UPDATE notifications SET read=1 WHERE owner=? AND kind='haftalik'", (owner_id(),))
+    return render_template("haftalik.html", o=oz, ornek=ornek)
 
 
 def _emir_valor(o):
@@ -1191,7 +1230,31 @@ def fonlarim():
                            all_total=sum(h["value"] or 0 for h in all_hold), NO_BANK=banka_pdf.NO_BANK,
                            ornek=ornek, ornek_gun=ORNEK_GUN,
                            prisk=analiz.portfoy_riski([{"code": h["code"], "value": h["value"]} for h in hold]),
-                           evre=_guvenli(evreler.banka, hold, ornek))
+                           evre=_guvenli(evreler.banka, hold, ornek), reel=_guvenli(_banka_reel, hold, ornek))
+
+
+def _banka_reel(hold, ornek):
+    """Bankadaki fonların kâr/zararı, alış tarihinden bugüne enflasyondan arındırılmış olarak."""
+    bugun = db.today().isoformat()
+    deger = maliyet = reel_deger = 0.0
+    tahmini, eksik = False, []
+    for h in hold:
+        if h["value"] is None or not h["cost"]:
+            continue
+        bas = h.get("alis_tarihi") if ornek else h.get("first")
+        e, t = enflasyon.enflasyon(bas, bugun) if bas else (None, False)
+        if e is None:
+            eksik.append(h["code"])
+            continue
+        deger += h["value"]
+        maliyet += h["cost"]
+        reel_deger += h["value"] / (1 + e)
+        tahmini = tahmini or t
+    if not maliyet:
+        return None
+    return {"nominal_tl": deger - maliyet, "nominal": (deger / maliyet - 1) * 100,
+            "reel_tl": reel_deger - maliyet, "reel": (reel_deger / maliyet - 1) * 100,
+            "enf_kayip": deger - reel_deger, "tahmini": tahmini, "eksik": eksik}
 
 
 @app.post("/fonlarim/pdf")
@@ -1584,6 +1647,9 @@ def karsilastir():
                 db.log("HATA", f"TEFAS {c}: {e}")
     rows, notes = analiz.karsilastir(codes) if codes else ([], [])
     radar = [dict(r) for r in db.q("SELECT code, title FROM funds WHERE watched=1 ORDER BY IFNULL(star,0) DESC, code LIMIT 40")]
+    for r in rows:
+        if r.get("ok"):
+            r["dagilim"] = _guvenli(dagilim.getir, r["code"])
     neden = _guvenli(evreler.karsilastir_neden, rows) if len([r for r in rows if r.get("ok")]) >= 1 else None
     return render_template("karsilastir.html", rows=rows, notes=notes, codes=codes, radar=radar, neden=neden)
 

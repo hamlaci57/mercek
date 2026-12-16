@@ -54,10 +54,14 @@
     </div>
     {% endif %}
     <div class="card">
-      <h2>Fiyat (son {{ series|length }} işlem günü){% if lp and lp.source=='demo' %} <span class="chip demo">Örnek fiyat</span>{% endif %}</h2>
-      {% if series|length > 1 %}<div class="chartwrap"><svg id="chart" class="chart" style="cursor:crosshair"></svg><div id="cpop" class="cpop" hidden></div></div>
-      <p class="mini" style="margin:6px 0 0">👆 Grafikte bir güne tıkla: o günün fiyatı, sanal al/sat ve "bu fiyata gelirse haber ver" seçenekleri açılır.</p>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
+      <div class="cardhead"><h2>Fiyat grafiği{% if lp and lp.source=='demo' %} <span class="chip demo">Örnek fiyat</span>{% endif %}</h2>
+        <div class="cbar"><div class="quick cdonem" id="cdonem"></div><label class="cenf mini"><input type="checkbox" id="cenf"> Enflasyon çizgisi</label></div></div>
+      {% if hist|length > 1 %}<div class="cinfo" id="cinfo"></div>
+      <div class="chartwrap"><svg id="chart" class="chart pro" style="cursor:crosshair"></svg><div id="ctip" class="ctip" hidden></div><div id="cpop" class="cpop" hidden></div></div>
+      <p class="mini" style="margin:6px 0 0">👆 Üzerinde gezin: günün fiyatı ve değişimi. Tıkla: sanal al/sat, "bu fiyata gelirse haber ver" ve "bu tarihte alsaydım?".
+        <span class="cleg"><i class="r">R</i> resmî açıklama <i class="h">H</i> haber · turuncu kesikli çizgi: paran enflasyon kadar artsaydı</span></p>{% else %}<p class="empty">Fiyat verisi yok. Veri Yönetimi'nden fiyat dosyası yükle ya da "TEFAS fiyatı çek" butonunu kullan.</p>{% endif %}
     </div>
+    {% with dg = dagilim %}{% include "_dagilim.html" %}{% endwith %}
     <div class="card">
       {% with r = risk_of(f.code), mini = false %}{% include "_risk.html" %}{% endwith %}
       {% if f.tracked %}<details style="margin-top:10px"><summary class="mini">İzahnamedeki resmî risk değerini gir</summary>
@@ -98,6 +102,23 @@
       <label style="margin-top:8px">ya da tarih seç</label><input id="gtarih" type="date" min="{{ hist[0][0] }}" max="{{ hist[-1][0] }}">
       <div class="gsonuc" id="gsonuc"></div>
       <p class="mini" style="margin-bottom:0">Gerçek TEFAS fiyatlarıyla hesaplanır; valör, vergi ve kesintiler dahil değildir. Geçmiş getiri geleceğin garantisi değildir.</p>
+    </div>
+    {% endif %}
+    {% if reel %}
+    <div class="card reelfon">
+      <h3 style="margin-top:0">Enflasyona göre getiri</h3>
+      <table class="reeltab">
+        <tr><th>Dönem</th><th class="n">Fon</th><th class="n">Enflasyon</th><th class="n">Reel</th></tr>
+        {% for r in reel %}<tr><td>{{ r.ad }}</td>
+          <td class="n {{ 'up' if r.nominal >= 0 else 'down' }}">{{ '+' if r.nominal >= 0 else '−' }}%{{ r.nominal|abs|round(1)|string|replace('.', ',') }}</td>
+          <td class="n">%{{ r.enf|round(1)|string|replace('.', ',') }}</td>
+          <td class="n {{ 'up' if r.reel >= 0 else 'down' }}"><b>{{ '+' if r.reel >= 0 else '−' }}%{{ r.reel|abs|round(1)|string|replace('.', ',') }}</b></td></tr>{% endfor %}
+      </table>
+      {% set y = reel[-1] %}
+      <p class="mini">{{ y.ad|capitalize }} önce bu fona 10.000 TL koysaydın bugün ₺{{ (10000 * (1 + y.nominal / 100))|tl }} olurdu.
+        Ama fiyatlar aynı sürede %{{ y.enf|round(1)|string|replace('.', ',') }} arttı: bu para, {{ y.ad }} önceki fiyatlarla yaklaşık ₺{{ (10000 * (1 + y.reel / 100))|tl }} kadar şey alabilir.
+        {% if y.reel < 0 %}Yani TL olarak artsa da alım gücün azalmış olurdu.{% endif %}{% if y.tahmini %} Son ayın enflasyonu henüz açıklanmadığından bir önceki ayın oranı varsayıldı.{% endif %}</p>
+      {% include "_reel_acikla.html" %}
     </div>
     {% endif %}
     <div class="card tint-lav">
@@ -208,40 +229,115 @@ const HIST = {{ hist|tojson }};
   a.oninput = () => calc(cur);
   calc(cur);
 })();
+// ---- Profesyonel fiyat grafiği: dönem seçimi, ipucu kutusu, en yüksek/en düşük, kayıt işaretleri, enflasyon çizgisi ----
+const OLAY = {{ olaylar|tojson }}, TUFE = {{ tufe|tojson }};
 (function(){
-  const svg = document.getElementById('chart'); if(!svg || S.length<2) return;
-  const W = svg.clientWidth, H = svg.clientHeight, P = {l:58,r:12,t:12,b:26};
-  const xs = S.map((_,i)=>P.l + i*(W-P.l-P.r)/(S.length-1));
-  const vals = S.map(d=>d.price), mn = Math.min(...vals), mx = Math.max(...vals), pad=(mx-mn)*0.08||mx*0.01;
-  const y = v => P.t + (1-(v-(mn-pad))/((mx+pad)-(mn-pad)))*(H-P.t-P.b);
-  const up = vals[vals.length-1] >= vals[0], col = up ? '#11845b' : '#c0392b';
-  let g = '';
-  for(let i=0;i<=4;i++){ const v = (mn-pad) + i*((mx+pad)-(mn-pad))/4, yy=y(v);
-    g += `<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="#eef1f4"/>`+
-         `<text x="${P.l-6}" y="${yy+4}" font-size="11" text-anchor="end" fill="#8a96a3">${v.toFixed(v<10?4:2)}</text>`; }
-  [0, Math.floor(S.length/2), S.length-1].forEach(i=>{ g += `<text x="${xs[i]}" y="${H-6}" font-size="11" text-anchor="middle" fill="#8a96a3">${S[i].date.slice(5).split('-').reverse().join('.')}</text>`; });
-  const path = S.map((d,i)=>(i?'L':'M')+xs[i].toFixed(1)+','+y(d.price).toFixed(1)).join('');
-  const area = path + `L${xs[xs.length-1]},${H-P.b}L${xs[0]},${H-P.b}Z`;
-  g += `<path d="${area}" fill="${col}" opacity=".08"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2"/>`;
-  g += `<line id="hl" y1="${P.t}" y2="${H-P.b}" stroke="#9aa5b1" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="4" fill="${col}" visibility="hidden"/><text id="ht" font-size="12" font-weight="600" fill="#14202e"></text>`;
-  svg.innerHTML = g;
-  svg.addEventListener('mousemove', e=>{ const r=svg.getBoundingClientRect(), mx_=e.clientX-r.left;
-    let i = Math.round((mx_-P.l)/((W-P.l-P.r)/(S.length-1))); i=Math.max(0,Math.min(S.length-1,i));
-    const hl=svg.querySelector('#hl'), hc=svg.querySelector('#hc'), ht=svg.querySelector('#ht');
-    hl.setAttribute('x1',xs[i]); hl.setAttribute('x2',xs[i]); hl.setAttribute('visibility','visible');
-    hc.setAttribute('cx',xs[i]); hc.setAttribute('cy',y(S[i].price)); hc.setAttribute('visibility','visible');
-    ht.textContent = S[i].date.split('-').reverse().join('.') + '  ' + S[i].price.toFixed(4);
-    ht.setAttribute('x', Math.min(xs[i]+8, W-150)); ht.setAttribute('y', P.t+12); });
-  // Tıklanan gün için seçenek kutusu
-  const pop = document.getElementById('cpop');
+  const svg = document.getElementById('chart'); if (!svg || HIST.length < 2) return;
+  const pop = document.getElementById('cpop'), tip = document.getElementById('ctip'), info = document.getElementById('cinfo');
   const tl = (x, n) => Number(x).toLocaleString('tr-TR', {minimumFractionDigits: n, maximumFractionDigits: n});
+  const fd = d => d.split('-').reverse().join('.');
+  const DONEM = [['1H', 7], ['1A', 30], ['3A', 91], ['6A', 182], ['1Y', 365], ['Tümü', 0]];
+  const lastD = new Date(HIST[HIST.length - 1][0]);
+  const olayMap = {}; OLAY.forEach(o => { (olayMap[o.d] = olayMap[o.d] || []).push(o); });
+  let D = [], xs = [], y = null, P = {l: 62, r: 14, t: 16, b: 28}, W = 0, H = 0, enfOn = false, cur = 91;
+  // Aylık TÜFE ile günlük enflasyon çarpanı (ay içinde eşit dağıtılır; açıklanmamış aylarda son ayın oranı)
+  const keys = Object.keys(TUFE).sort(), sonOran = TUFE[keys[keys.length - 1]];
+  function enfCarpan(d0, d1){
+    let a = new Date(d0), b = new Date(d1), c = 1;
+    if (b <= a) return 1;
+    let y_ = a.getFullYear(), m = a.getMonth();
+    while (y_ < b.getFullYear() || (y_ === b.getFullYear() && m <= b.getMonth())) {
+      const gun = new Date(y_, m + 1, 0).getDate(), k = y_ + '-' + String(m + 1).padStart(2, '0');
+      const bas = (y_ === a.getFullYear() && m === a.getMonth()) ? a.getDate() - 1 : 0;
+      const son = (y_ === b.getFullYear() && m === b.getMonth()) ? b.getDate() - 1 : gun;
+      const r = (k in TUFE ? TUFE[k] : (k < keys[0] ? null : sonOran));
+      if (r === null) return null;
+      c *= Math.pow(1 + r / 100, Math.max(0, son - bas) / gun);
+      m++; if (m === 12) { m = 0; y_++; }
+    }
+    return c;
+  }
+  // Dönem düğmeleri
+  const bar = document.getElementById('cdonem');
+  DONEM.forEach(([ad, gun]) => {
+    const t0 = new Date(lastD); t0.setDate(t0.getDate() - gun);
+    if (gun && new Date(HIST[0][0]) > new Date(t0.getTime() + 6 * 864e5) && gun !== 7) return;   // yeterli geçmiş yoksa gösterme
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = ad; b.dataset.g = gun;
+    b.onclick = () => { cur = gun; ciz(); }; bar.appendChild(b);
+  });
+  if (![...bar.children].some(b => +b.dataset.g === cur)) cur = 0;
+  document.getElementById('cenf').onchange = e => { enfOn = e.target.checked; ciz(); };
+  function ciz(){
+    bar.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.g === cur));
+    const t0 = new Date(lastD); t0.setDate(t0.getDate() - cur);
+    D = HIST.filter(h => !cur || new Date(h[0]) >= t0).map(h => ({date: h[0], price: h[1]}));
+    if (D.length < 2) D = HIST.slice(-2).map(h => ({date: h[0], price: h[1]}));
+    W = svg.clientWidth; H = svg.clientHeight;
+    const p0 = D[0].price, enf = enfOn ? D.map(d => { const c = enfCarpan(D[0].date, d.date); return c ? p0 * c : null; }) : [];
+    const vals = D.map(d => d.price).concat(enf.filter(v => v));
+    const mn = Math.min(...vals), mx = Math.max(...vals), pad = (mx - mn) * .1 || mx * .01;
+    xs = D.map((_, i) => P.l + i * (W - P.l - P.r) / (D.length - 1));
+    y = v => P.t + (1 - (v - (mn - pad)) / ((mx + pad) - (mn - pad))) * (H - P.t - P.b);
+    const ch = (D[D.length - 1].price / p0 - 1) * 100, up = ch >= 0, col = up ? '#11845b' : '#c0392b';
+    let g = '';
+    for (let i = 0; i <= 4; i++) { const v = (mn - pad) + i * ((mx + pad) - (mn - pad)) / 4, yy = y(v);
+      g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="#eef1f4"/><text x="${P.l - 6}" y="${yy + 4}" font-size="11" text-anchor="end" fill="#8a96a3">${tl(v, v < 10 ? 4 : 2)}</text>`; }
+    const kisa = cur && cur <= 182, nt = Math.max(2, Math.min(D.length, Math.floor((W - P.l - P.r) / (kisa ? 70 : 90)) + 1, 6));
+    for (let k = 0; k < nt; k++) { const i = Math.round(k * (D.length - 1) / (nt - 1)), dd = fd(D[i].date);
+      g += `<text x="${xs[i]}" y="${H - 8}" font-size="11" text-anchor="${k === 0 ? 'start' : k === nt - 1 ? 'end' : 'middle'}" fill="#8a96a3">${kisa ? dd.slice(0, 5) : dd.slice(0, 6) + dd.slice(8)}</text>`; }
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(p0)}" y2="${y(p0)}" stroke="#9aa5b1" stroke-dasharray="2 4" opacity=".7"/>`;
+    const path = D.map((d, i) => (i ? 'L' : 'M') + xs[i].toFixed(1) + ',' + y(d.price).toFixed(1)).join('');
+    g += `<defs><linearGradient id="cgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".22"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+    g += `<path d="${path}L${xs[xs.length - 1]},${H - P.b}L${xs[0]},${H - P.b}Z" fill="url(#cgrad)"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    if (enfOn) { const ep = enf.map((v, i) => v ? (i && enf[i - 1] ? 'L' : 'M') + xs[i].toFixed(1) + ',' + y(v).toFixed(1) : '').join('');
+      g += `<path d="${ep}" fill="none" stroke="#e1713c" stroke-width="1.8" stroke-dasharray="6 4"/>`;
+      const le = enf[enf.length - 1]; if (le) g += `<text x="${W - P.r}" y="${y(le) - 6}" font-size="11" text-anchor="end" fill="#b4541b" font-weight="700">enflasyon</text>`; }
+    // en yüksek / en düşük
+    let iMx = 0, iMn = 0; D.forEach((d, i) => { if (d.price > D[iMx].price) iMx = i; if (d.price < D[iMn].price) iMn = i; });
+    const etik = (i, ust) => { const x = Math.max(P.l + 30, Math.min(xs[i], W - P.r - 30)), yy = y(D[i].price) + (ust ? -10 : 18);
+      return `<circle cx="${xs[i]}" cy="${y(D[i].price)}" r="3.5" fill="#fff" stroke="${col}" stroke-width="2"/><text x="${x}" y="${yy}" font-size="10.5" text-anchor="middle" fill="#56635c" font-weight="700">${ust ? 'en yüksek' : 'en düşük'} ${tl(D[i].price, 4)}</text>`; };
+    if (iMx !== iMn) g += etik(iMx, true) + etik(iMn, false);
+    // kayıt işaretleri (resmî açıklama / haber) x ekseninde
+    D.forEach((d, i) => { const o = olayMap[d.date]; if (!o) return;
+      const tur = o.some(z => z.t === 'resmi') ? 'resmi' : 'haber';
+      g += `<g class="cev"><line x1="${xs[i]}" x2="${xs[i]}" y1="${P.t}" y2="${H - P.b}" stroke="${tur === 'resmi' ? '#195a44' : '#2f5689'}" stroke-opacity=".18"/>` +
+           `<rect x="${xs[i] - 6}" y="${H - P.b - 13}" width="12" height="12" rx="3" fill="${tur === 'resmi' ? '#195a44' : '#2f5689'}"/>` +
+           `<text x="${xs[i]}" y="${H - P.b - 4}" font-size="8.5" font-weight="800" text-anchor="middle" fill="#fff">${tur === 'resmi' ? 'R' : 'H'}</text></g>`; });
+    g += `<line id="hl" y1="${P.t}" y2="${H - P.b}" stroke="#56635c" stroke-dasharray="3 3" visibility="hidden"/><circle id="hc" r="5" fill="${col}" stroke="#fff" stroke-width="2" visibility="hidden"/>`;
+    svg.innerHTML = g;
+    const enfSon = enfOn && enf[enf.length - 1] ? (enf[enf.length - 1] / p0 - 1) * 100 : null;
+    info.innerHTML = `<b class="${up ? 'up' : 'down'}">${up ? '+' : '−'}%${tl(Math.abs(ch), 2)}</b> <span class="mini">${fd(D[0].date)} – ${fd(D[D.length - 1].date)}</span>` +
+      ` <span class="mini">· en yüksek ₺${tl(D[iMx].price, 4)} · en düşük ₺${tl(D[iMn].price, 4)}</span>` +
+      (enfSon !== null ? ` <span class="mini">· aynı dönemde enflasyon %${tl(enfSon, 2)} → reel <b class="${ch - enfSon >= 0 ? 'up' : 'down'}">${((1 + ch / 100) / (1 + enfSon / 100) - 1) * 100 >= 0 ? '+' : '−'}%${tl(Math.abs(((1 + ch / 100) / (1 + enfSon / 100) - 1) * 100), 2)}</b></span>` : '');
+    tip.hidden = true; pop.hidden = true;
+  }
+  function idx(cx){ let i = Math.round((cx - P.l) / ((W - P.l - P.r) / (D.length - 1))); return Math.max(0, Math.min(D.length - 1, i)); }
+  function goster(e){
+    const r = svg.getBoundingClientRect(), i = idx(e.clientX - r.left), d = D[i];
+    const hl = svg.querySelector('#hl'), hc = svg.querySelector('#hc');
+    hl.setAttribute('x1', xs[i]); hl.setAttribute('x2', xs[i]); hl.setAttribute('visibility', 'visible');
+    hc.setAttribute('cx', xs[i]); hc.setAttribute('cy', y(d.price)); hc.setAttribute('visibility', 'visible');
+    const gch = i ? (d.price / D[i - 1].price - 1) * 100 : null, pch = (d.price / D[0].price - 1) * 100;
+    const o = olayMap[d.date] || [];
+    tip.innerHTML = `<div class="mini">${fd(d.date)}</div><b>₺${tl(d.price, 6)}</b>` +
+      (gch !== null ? `<div class="mini">Günlük: <b class="${gch >= 0 ? 'up' : 'down'}">${gch >= 0 ? '+' : '−'}%${tl(Math.abs(gch), 2)}</b></div>` : '') +
+      `<div class="mini">Dönem başından: <b class="${pch >= 0 ? 'up' : 'down'}">${pch >= 0 ? '+' : '−'}%${tl(Math.abs(pch), 2)}</b></div>` +
+      o.slice(0, 2).map(z => `<div class="ctipo"><span class="chip ${z.t}">${z.t === 'resmi' ? 'Resmî' : 'Haber'}</span> ${z.b}</div>`).join('') +
+      `<div class="mini" style="opacity:.75;margin-top:2px">Tıkla: al-sat ve uyarı</div>`;
+    tip.hidden = false;
+    const wrap = svg.parentNode.getBoundingClientRect(), tw = tip.offsetWidth;
+    tip.style.left = (xs[i] + 14 + tw > wrap.width ? xs[i] - tw - 14 : xs[i] + 14) + 'px';
+    tip.style.top = Math.max(4, Math.min(y(d.price) - 30, H - tip.offsetHeight - 4)) + 'px';
+  }
+  svg.addEventListener('pointermove', goster);
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; const hl = svg.querySelector('#hl'); if (hl) hl.setAttribute('visibility', 'hidden'); });
   svg.addEventListener('click', e => {
-    const r = svg.getBoundingClientRect(), mx_ = e.clientX - r.left;
-    let i = Math.round((mx_ - P.l) / ((W - P.l - P.r) / (S.length - 1))); i = Math.max(0, Math.min(S.length - 1, i));
-    const d = S[i], last = S[S.length - 1], ch = (last.price / d.price - 1) * 100, isLast = i === S.length - 1;
+    tip.hidden = true;
+    const r = svg.getBoundingClientRect(), i = idx(e.clientX - r.left);
+    const d = D[i], last = D[D.length - 1], ch = (last.price / d.price - 1) * 100, isLast = i === D.length - 1;
     const below = d.price < last.price, kind = below ? 'fiyat_alti' : 'fiyat_ustu';
     pop.innerHTML = `<button type="button" class="cpx" onclick="this.parentNode.hidden=true">×</button>
-      <div class="mini">${d.date.split('-').reverse().join('.')}</div><b class="cpp">₺${tl(d.price, 6)}</b>
+      <div class="mini">${fd(d.date)}</div><b class="cpp">₺${tl(d.price, 6)}</b>
       ${isLast ? '<div class="mini">son fiyat</div>' : `<div class="mini">Bu günden bugüne: <b class="${ch >= 0 ? 'up' : 'down'}">${(ch >= 0 ? '+' : '') + tl(ch, 2)}%</b></div>`}
       <div class="cpbtns">${EMIR.tracked ? `<button type="button" class="btn sm buy" onclick="emirAc('AL')">Al</button>` +
         (EMIR.units > 0 ? `<button type="button" class="btn sm sell" onclick="emirAc('SAT')">Sat</button>` : '')
@@ -255,8 +351,9 @@ const HIST = {{ hist|tojson }};
     pop.style.width = pw + 'px';
     pop.style.left = Math.max(8, Math.min(xs[i] - pw / 2, wrap.width - pw - 8)) + 'px';
     pop.style.top = Math.max(8, y(d.price) + (y(d.price) > H / 2 ? -190 : 16)) + 'px';
-    svg.querySelector('#hc').setAttribute('r', 6);
   });
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(ciz, 150); });
+  ciz();
 })();
 function gecmisTarih(d){ const t = document.getElementById('gtarih'); if (!t) return; t.value = d; t.dispatchEvent(new Event('change'));
   document.getElementById('gecmiskart').scrollIntoView({behavior: 'smooth', block: 'center'}); document.getElementById('cpop').hidden = true; }

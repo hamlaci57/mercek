@@ -1,0 +1,45 @@
+{# Kararlarına geri dön: 7 günü geçen gerçekleşmiş sanal emirler, karar notu ve sonrasında olanlar #}
+<div class="card kararkart" id="kararlar">
+  <div class="cardhead"><h2>Kararlarına geri dön</h2>
+    <span class="mini">{% if karar_ozet and karar_ozet.bekleyen %}<span class="pill sert">{{ karar_ozet.bekleyen }} karar gözden geçirilmeyi bekliyor</span>{% else %}o gün ne düşünmüştün, sonra ne oldu?{% endif %}</span></div>
+  {% if karar %}
+  <p class="mini" style="margin-top:0">Bir kararın sonucu şansa da bağlı olabilir. Amaç kim haklıydı demek değil, <b>nasıl karar verdiğini</b> görmek.
+    Emirlerin gerçekleştikten 7 gün sonra burada görünür; 30. günde bildirim gelir.</p>
+  {% if karar_ozet and karar_ozet.resmi is defined %}
+  <p class="evreozet mini">Resmî açıklamaya bakarak aldığın {{ karar_ozet.n_resmi }} fon ortalama {{ '+' if karar_ozet.resmi >= 0 else '−' }}%{{ karar_ozet.resmi|abs|round(2)|string|replace('.', ',') }},
+    resmî açıklamaya bakmadan aldığın {{ karar_ozet.n_diger }} fon ortalama {{ '+' if karar_ozet.diger >= 0 else '−' }}%{{ karar_ozet.diger|abs|round(2)|string|replace('.', ',') }} değişti.
+    Az sayıda kararla bu fark tesadüf olabilir; yine de alışkanlıklarını görmek için iyi bir ayna.</p>{% endif %}
+  {% if karar_ozet and karar_ozet.sadece_yorum %}<p class="mini">⚠️ {{ karar_ozet.sadece_yorum }} kararında yalnızca doğrulanmamış kullanıcı yorumlarına bakmışsın.</p>{% endif %}
+  <div class="scrollbox kararlist">
+  {% for k in karar %}
+    <div class="karar {{ 'zamani' if k.zamani }}">
+      <div class="kararbas">
+        <span><b>{{ k.fund_code }}</b> · {{ 'Alım' if k.side == 'AL' else 'Satış' }} · {{ k.exec_date[8:10] }}.{{ k.exec_date[5:7] }}.{{ k.exec_date[:4] }}
+          <span class="mini">({{ k.gecen }} gün önce)</span></span>
+        {% if k.zamani %}<span class="pill sert">gözden geçirme zamanı</span>{% elif k.tekrar or k.ders %}<span class="pill">gözden geçirildi</span>{% endif %}
+      </div>
+      <p class="kararnot">“{{ k.note }}”</p>
+      {% if k.kaynaklar %}<div>{% for s in k.kaynaklar %}<span class="chip {{ s }}">{{ SOURCE_LABELS.get(s, s) }}</span> {% endfor %}</div>
+      {% else %}<p class="mini" style="margin:2px 0">Bu kararda hiçbir kaynağı işaretlememişsin.</p>{% endif %}
+      <p class="kararsonuc {{ 'up' if (k.tl >= 0) == (k.side == 'AL') else 'down' }}">{{ k.sonuc }}</p>
+      {% if k.deg30 is not none %}<p class="mini" style="margin:0">30. günde fon {{ '+' if k.deg30 >= 0 else '−' }}%{{ k.deg30|abs|round(2)|string|replace('.', ',') }} değişmişti.</p>{% endif %}
+      {% if k.tekrar or k.ders %}
+        <p class="mini" style="margin:6px 0 0"><b>Senin değerlendirmen:</b> {{ {'evet':'Bu kararı yine verirdim.','hayir':'Bu kararı yine vermezdim.','emin_degil':'Emin değilim.'}.get(k.tekrar, '') }} {{ k.ders or '' }}</p>
+      {% endif %}
+      <details {{ 'open' if k.zamani and loop.first }}><summary class="mini">{{ 'Değerlendirmeni güncelle' if (k.tekrar or k.ders) else 'Bu kararı değerlendir' }}</summary>
+        <form method="post" action="{{ url_for('karar_ders', oid=k.id) }}" class="kararform">
+          <label class="mini">Bugün bildiklerinle bu kararı yine verir miydin?</label>
+          <div class="radios">{% for v, t in [('evet','Evet'),('hayir','Hayır'),('emin_degil','Emin değilim')] %}<label><input type="radio" name="tekrar" value="{{ v }}" {{ 'checked' if k.tekrar == v }}> {{ t }}</label>{% endfor %}</div>
+          <label class="mini">Bu karardan ne öğrendin? (isteğe bağlı)</label>
+          <textarea name="ders" rows="2" placeholder="Ör. Sosyal medyadaki iddiaya göre değil, KAP açıklamasına bakarak karar vermeliydim.">{{ k.ders or '' }}</textarea>
+          <button class="btn sm" style="margin-top:6px">Kaydet</button>
+        </form>
+      </details>
+    </div>
+  {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty" style="margin:0">Henüz gözden geçirilecek karar yok. Sanal emirlerin gerçekleştikten 7 gün sonra burada,
+    o gün yazdığın karar notu ve sonrasında fonun ne yaptığıyla birlikte görünür.</p>
+  {% endif %}
+</div>

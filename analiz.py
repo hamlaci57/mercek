@@ -52,6 +52,25 @@ def _tr(x, d=1):
     return f"{x:,.{d}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def iyelik(sayi):
+    """Yazılmış sayıya iyelik eki: '41' -> "41'i", '40' -> "40'ı", '14,8' -> "14,8'i" (okunuşa göre)."""
+    t = str(sayi)
+    tam, _, ond = t.partition(",")
+    birler = {"1": "i", "2": "si", "3": "ü", "4": "ü", "5": "i", "6": "sı", "7": "si", "8": "i", "9": "u"}
+    onlar = {"1": "u", "2": "si", "3": "u", "4": "ı", "5": "si", "6": "ı", "7": "i", "8": "i", "9": "ı"}
+    ond = ond.rstrip("0")
+    if ond:
+        return f"{t}'{birler[ond[-1]]}" if ond[-1] in birler else f"{t}'i"
+    d = tam.replace(".", "")
+    if d and d[-1] != "0":
+        return f"{t}'{birler[d[-1]]}"
+    if len(d) >= 2 and d[-2] != "0":
+        return f"{t}'{onlar[d[-2]]}"
+    if len(d) >= 3 and d[-3] != "0":
+        return f"{t}'ü"
+    return f"{t}'ı" if d == "0" else f"{t}'i"
+
+
 def _std(xs):
     if len(xs) < 2:
         return None
